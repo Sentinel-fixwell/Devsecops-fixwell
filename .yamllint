@@ -1,0 +1,10 @@
+extends: default
+rules:
+  document-start: disable
+  truthy: disable
+  brackets: disable
+  comments: disable
+  new-line-at-end-of-file: disable
+  line-length:
+    max: 120
+    level: warning

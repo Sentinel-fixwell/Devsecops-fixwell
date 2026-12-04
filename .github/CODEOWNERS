@@ -1,0 +1,7 @@
+# Code owners for the DevSecOps Handbook repository
+
+# General ownership
+@enofei
+
+# Specific directories
+dso/** @enofei
