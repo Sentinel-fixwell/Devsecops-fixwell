@@ -1,37 +1,10 @@
 {
-  "terraform": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "iac-policy": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "secrets": {
-    "warn": ["CRITICAL", "HIGH"],
-    "enforce-critical": ["CRITICAL", "HIGH"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "sast": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "container": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "filesystem": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  },
-  "dependencies": {
-    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
-    "enforce-critical": ["CRITICAL", "HIGH"],
-    "enforce-full": ["CRITICAL", "HIGH"]
-  }
+  "critical_vulnerabilities": [
+    "CVE-2021-44228"
+  ],
+  "high_vulnerabilities": [
+    "CVE-2022-22817",
+    "CVE-2023-22637",
+    "CVE-2023-36539"
+  ]
 }

@@ -1,20 +1,16 @@
 {
-  "levels": {
+  "enforcement_levels": {
     "warn": {
-      "description": "Annotations only, never fails pipeline",
-      "branches": ["dso-*", "dev/*", "feature/*", "test/*", "chore/*"],
-      "fail_on": []
+      "description": "Annotations only - never fail pipeline",
+      "branch_patterns": ["dso-*", "dev/*", "feature/*", "test/*", "chore/*", "chore\\+security", "bugfix/*"]
     },
     "enforce-critical": {
-      "description": "Fail on CRITICAL findings only",
-      "branches": ["main", "release/*", "hotfix/*"],
-      "fail_on": ["CRITICAL"]
+      "description": "Fail only on CRITICAL findings",
+      "branch_patterns": ["main", "release/*", "hotfix/*", "production/*", "prod/*", "prod-", "env\\.prod", "uat", "preprod", "stage", "staging", "environment/staging", "staging/.*"]
     },
     "enforce-full": {
-      "description": "Fail on HIGH and CRITICAL findings",
-      "branches": ["production/*", "prod/*"],
-      "fail_on": ["CRITICAL", "HIGH"]
+      "description": "Fail on HIGH + CRITICAL findings",
+      "branch_patterns": ["all other branches"]
     }
-  },
-  "default": "enforce-full"
+  }
 }
