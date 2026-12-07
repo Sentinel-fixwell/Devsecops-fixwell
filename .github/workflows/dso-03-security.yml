@@ -163,20 +163,19 @@ jobs:
   consolidate-artifacts:
     name: Consolidate Artifacts
     runs-on: ubuntu-24.04
-    needs: [
-      terraform-scan,
-      iac-policy-scan,
-      secrets-scan,
-      sast-scan,
-      container-scan,
-      filesystem-scan,
-      yaml-lint,
-      markdown-lint,
-      license-scan,
-      sbom-generate,
-      policy-gate,
-      determine-enforcement
-    ]
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - policy-gate
+      - determine-enforcement
     if: always()
     permissions:
       contents: read
