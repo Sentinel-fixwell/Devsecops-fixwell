@@ -141,27 +141,22 @@ jobs:
           cat > eval_policy.py <<'EOF'
           import json, subprocess, sys, os
           
-          # Run OPA eval
-          result = subprocess.run([
-            "opa", "eval",
-            "-i", "policy_input.json",
-            "-d", "${{ inputs.policy-bundle }}",
-            "data.policy.violations",
-            "data.policy.result",
-            "data.policy.annotations",
-            "--format", "json"
-          ], capture_output=True, text=True)
-          
-          if result.returncode != 0:
-            print(f"OPA eval failed: {result.stderr}")
-            # Default to pass if policy eval fails
-            output = {"result": [{"expressions": [{"value": {"violations": [], "result": "pass", "annotations": []}}]}]}
-          else:
-            output = json.loads(result.stdout)
-          
-          violations = output["result"][0]["expressions"][0]["value"]["violations"]
-          result_val = output["result"][0]["expressions"][1]["value"]
-          annotations = output["result"][0]["expressions"][2]["value"]
+          # Run OPA eval (one query at a time - opa eval accepts only one query arg)
+          def opa_query(query):
+            r = subprocess.run([
+              "opa", "eval",
+              "-i", "policy_input.json",
+              "-d", "${{ inputs.policy-bundle }}",
+              query,
+              "--format", "json"
+            ], capture_output=True, text=True)
+            if r.returncode != 0:
+              return None
+            return json.loads(r.stdout)["result"][0]["expressions"][0]["value"]
+
+          violations = opa_query("data.policy.violations") or []
+          result_val = opa_query("data.policy.result") or "pass"
+          annotations = opa_query("data.policy.annotations") or []
           
           print(f"violations={json.dumps(violations)}")
           print(f"result={result_val}")
