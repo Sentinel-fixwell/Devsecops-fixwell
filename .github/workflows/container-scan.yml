@@ -83,7 +83,7 @@ jobs:
             tag="scan-$(echo $dir | sed 's|/|-|g'):$(date +%s)"
             echo "Building $dir -> $tag"
             docker build -t "$tag" "$dir"
-            trivy image --format sarif --output "trivy-${tag//\//-}.sarif" "$tag" --exit-code 0 || true
+            trivy image --format sarif --output "trivy-${tag//\//-}.sarif" "$tag" || true
             ./dependency-check/bin/dependency-check.sh --scan "$dir" --format SARIF --out "depcheck-${dir//\//-}.sarif"
             # cosign verify if signatures exist
             cosign verify "$tag" --certificate-identity-regexp ".*" --certificate-oidc-issuer-regexp ".*" 2>/dev/null || true

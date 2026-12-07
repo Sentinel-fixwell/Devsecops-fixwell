@@ -53,7 +53,7 @@ jobs:
 
       - name: Run Trivy FS
         run: |
-          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }} --exit-code 0 || true
+          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }} || true
 
       - name: Count findings
         id: count
