@@ -157,22 +157,24 @@ jobs:
           violations = opa_query("data.policy.violations") or []
           result_val = opa_query("data.policy.result") or "pass"
           annotations = opa_query("data.policy.annotations") or []
-          
-          print(f"violations={json.dumps(violations)}")
-          print(f"result={result_val}")
-          print(f"annotations={json.dumps(annotations)}")
-          
-          # Output annotations for GitHub
+
+          # Write structured outputs to GITHUB_OUTPUT (key=value only)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            out.write(f"violations={json.dumps(violations)}\n")
+            out.write(f"result={result_val}\n")
+            out.write(f"annotations={json.dumps(annotations)}\n")
+
+          # Output annotations for GitHub (go to stdout, not GITHUB_OUTPUT)
           for ann in annotations:
             print(f"::{'error' if ann['annotation_level'] == 'failure' else 'warning' if ann['annotation_level'] == 'warning' else 'notice'} "
                   f"file={ann['path']},line={ann['start_line']},endLine={ann['end_line']}::{ann['message']}")
-          
+
           # Exit based on enforcement level
           enforcement = "${{ inputs.enforcement-level }}"
           fail_on_violation = "${{ inputs.fail-on-violation }}" == "true"
-          
+
           has_failures = any(a["annotation_level"] == "failure" for a in annotations)
-          
+
           if fail_on_violation and has_failures and enforcement != "warn":
             print("::error::Policy violations found - failing pipeline")
             sys.exit(1)
@@ -183,7 +185,7 @@ jobs:
             print("::notice::Policy evaluation passed")
             sys.exit(0)
           EOF
-          python3 eval_policy.py >> $GITHUB_OUTPUT
+          python3 eval_policy.py
 
       - name: Upload policy evaluation report
         uses: actions/upload-artifact@v4

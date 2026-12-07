@@ -68,8 +68,9 @@ jobs:
           if [ -d checkov.sarif ]; then
             SARIF_FILE=$(find checkov.sarif -name "*.sarif" 2>/dev/null | head -1)
             if [ -n "$SARIF_FILE" ]; then
+              cp "$SARIF_FILE" checkov.sarif.tmp
               rm -rf checkov.sarif
-              cp "$SARIF_FILE" checkov.sarif
+              mv checkov.sarif.tmp checkov.sarif
             else
               rm -rf checkov.sarif
             fi
