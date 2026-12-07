@@ -129,19 +129,18 @@ jobs:
     name: Policy Gate
     uses: ./.github/workflows/reusable/policy-gate.yml
     secrets: inherit
-    needs: [
-      terraform-scan,
-      iac-policy-scan,
-      secrets-scan,
-      sast-scan,
-      container-scan,
-      filesystem-scan,
-      yaml-lint,
-      markdown-lint,
-      license-scan,
-      sbom-generate,
-      determine-enforcement
-    ]
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - determine-enforcement
     if: always()
     with:
       scan-results: ${{ toJson([

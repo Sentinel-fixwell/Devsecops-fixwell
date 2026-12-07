@@ -284,11 +284,11 @@ Final Status Check (branch protection)
 
 | Scan Type | Tool | Version | SHA-Pinned | Purpose |
 |-----------|------|---------|------------|---------|
-| Secrets | Gitleaks | 8.30.1 | ✅ Binary SHA | Detect leaked secrets |
-| IaC Policy | Checkov | 3.4.14 | ✅ Tag commit SHA | Terraform policy compliance |
-| Code SAST | Semgrep | 1.146.0 | ✅ Tag commit SHA | Insecure code patterns |
-| Filesystem | Trivy | 0.68.2 | ✅ Binary SHA | FS vulnerabilities |
-| Container | Trivy Image | 0.68.2 | ✅ Binary SHA | Container image vulnerabilities |
+| Secrets | Gitleaks | 8.30.1 | Binary SHA | Detect leaked secrets |
+| IaC Policy | Checkov | 3.4.14 | Tag commit SHA | Terraform policy compliance |
+| Code SAST | Semgrep | 1.146.0 | Tag commit SHA | Insecure code patterns |
+| Filesystem | Trivy | 0.68.2 | Binary SHA | FS vulnerabilities |
+| Container | Trivy Image | 0.68.2 | Binary SHA | Container image vulnerabilities |
 | CI YAML | Yamllint | Latest | – | Workflow YAML syntax |
 | Docs | Markdownlint | Latest | – | Markdown formatting |
 | Git History | TruffleHog | 3.67.0 | – | Secrets in commit history |
