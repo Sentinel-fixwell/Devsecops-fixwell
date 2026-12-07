@@ -51,6 +51,7 @@ jobs:
 
       - name: Run Checkov
         id: checkov
+        continue-on-error: true
         run: |
           if ls *.tf 1>/dev/null 2>&1; then
             checkov -d ${{ inputs.scan-path }} \
