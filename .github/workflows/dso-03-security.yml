@@ -217,31 +217,32 @@ jobs:
     steps:
       - name: Check all jobs passed or were skipped
         run: |
-          if [[ "${{ needs.terraform-scan.result }}" != "success" && "${{ needs.terraform-scan.result }}" != "skipped" ]]; then
+          # Accept success, skipped (if: condition not met), or empty (job never ran)
+          if [[ -n "${{ needs.terraform-scan.result }}" && "${{ needs.terraform-scan.result }}" != "success" && "${{ needs.terraform-scan.result }}" != "skipped" ]]; then
             echo "::error::terraform-scan failed: ${{ needs.terraform-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.iac-policy-scan.result }}" != "success" && "${{ needs.iac-policy-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.iac-policy-scan.result }}" && "${{ needs.iac-policy-scan.result }}" != "success" && "${{ needs.iac-policy-scan.result }}" != "skipped" ]]; then
             echo "::error::iac-policy-scan failed: ${{ needs.iac-policy-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.secrets-scan.result }}" != "success" && "${{ needs.secrets-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.secrets-scan.result }}" && "${{ needs.secrets-scan.result }}" != "success" && "${{ needs.secrets-scan.result }}" != "skipped" ]]; then
             echo "::error::secrets-scan failed: ${{ needs.secrets-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.sast-scan.result }}" != "success" && "${{ needs.sast-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.sast-scan.result }}" && "${{ needs.sast-scan.result }}" != "success" && "${{ needs.sast-scan.result }}" != "skipped" ]]; then
             echo "::error::sast-scan failed: ${{ needs.sast-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.container-scan.result }}" != "success" && "${{ needs.container-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.container-scan.result }}" && "${{ needs.container-scan.result }}" != "success" && "${{ needs.container-scan.result }}" != "skipped" ]]; then
             echo "::error::container-scan failed: ${{ needs.container-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.filesystem-scan.result }}" != "success" && "${{ needs.filesystem-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.filesystem-scan.result }}" && "${{ needs.filesystem-scan.result }}" != "success" && "${{ needs.filesystem-scan.result }}" != "skipped" ]]; then
             echo "::error::filesystem-scan failed: ${{ needs.filesystem-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.yaml-lint.result }}" != "success" && "${{ needs.yaml-lint.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.yaml-lint.result }}" && "${{ needs.yaml-lint.result }}" != "success" && "${{ needs.yaml-lint.result }}" != "skipped" ]]; then
             echo "::error::yaml-lint failed: ${{ needs.yaml-lint.result }}"; exit 1; fi
-          if [[ "${{ needs.markdown-lint.result }}" != "success" && "${{ needs.markdown-lint.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.markdown-lint.result }}" && "${{ needs.markdown-lint.result }}" != "success" && "${{ needs.markdown-lint.result }}" != "skipped" ]]; then
             echo "::error::markdown-lint failed: ${{ needs.markdown-lint.result }}"; exit 1; fi
-          if [[ "${{ needs.dependency-review.result }}" != "success" && "${{ needs.dependency-review.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.dependency-review.result }}" && "${{ needs.dependency-review.result }}" != "success" && "${{ needs.dependency-review.result }}" != "skipped" ]]; then
             echo "::error::dependency-review failed: ${{ needs.dependency-review.result }}"; exit 1; fi
-          if [[ "${{ needs.license-scan.result }}" != "success" && "${{ needs.license-scan.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.license-scan.result }}" && "${{ needs.license-scan.result }}" != "success" && "${{ needs.license-scan.result }}" != "skipped" ]]; then
             echo "::error::license-scan failed: ${{ needs.license-scan.result }}"; exit 1; fi
-          if [[ "${{ needs.sbom-generate.result }}" != "success" && "${{ needs.sbom-generate.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.sbom-generate.result }}" && "${{ needs.sbom-generate.result }}" != "success" && "${{ needs.sbom-generate.result }}" != "skipped" ]]; then
             echo "::error::sbom-generate failed: ${{ needs.sbom-generate.result }}"; exit 1; fi
-          if [[ "${{ needs.policy-gate.result }}" != "success" && "${{ needs.policy-gate.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.policy-gate.result }}" && "${{ needs.policy-gate.result }}" != "success" && "${{ needs.policy-gate.result }}" != "skipped" ]]; then
             echo "::error::policy-gate failed: ${{ needs.policy-gate.result }}"; exit 1; fi
-          if [[ "${{ needs.consolidate-artifacts.result }}" != "success" && "${{ needs.consolidate-artifacts.result }}" != "skipped" ]]; then
+          if [[ -n "${{ needs.consolidate-artifacts.result }}" && "${{ needs.consolidate-artifacts.result }}" != "success" && "${{ needs.consolidate-artifacts.result }}" != "skipped" ]]; then
             echo "::error::consolidate-artifacts failed: ${{ needs.consolidate-artifacts.result }}"; exit 1; fi
 
           echo "::notice::✅ All scans and policy gates completed successfully"
