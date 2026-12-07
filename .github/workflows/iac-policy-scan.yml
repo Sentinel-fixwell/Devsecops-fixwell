@@ -52,12 +52,16 @@ jobs:
       - name: Run Checkov
         id: checkov
         run: |
-          checkov -d ${{ inputs.scan-path }} \
-            --framework terraform,kubernetes,cloudformation \
-            --output sarif \
-            --output-file-path checkov.sarif \
-            --quiet \
-            --skip-download || true
+          if ls *.tf 1>/dev/null 2>&1; then
+            checkov -d ${{ inputs.scan-path }} \
+              --framework terraform,kubernetes,cloudformation \
+              --output sarif \
+              --output-file-path checkov.sarif \
+              --quiet \
+              --skip-download || true
+          else
+            echo "::notice::No .tf files found - skipping Checkov (docs-only repo)"
+          fi
           # Ensure checkov.sarif exists (fallback if checkov didn't write it)
           if [ ! -f checkov.sarif ]; then
             echo '{"version":"2.1.0","$schema":"https://json.schemastore.org/sarif-2.1.0.json","runs":[{"tool":{"driver":{"name":"checkov","rules":[]}},"results":[]}}]' > checkov.sarif
