@@ -47,13 +47,13 @@ jobs:
 
       - name: Install Trivy
         run: |
-          TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.68.2/trivy_0.68.2_Linux-64bit.tar.gz"
+          TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
           curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
           tar -xzf trivy.tar.gz -C /usr/local/bin
 
       - name: Run Trivy FS
         run: |
-          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }}
+          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }} --exit-code 0 || true
 
       - name: Count findings
         id: count

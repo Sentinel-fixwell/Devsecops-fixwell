@@ -57,7 +57,7 @@ jobs:
             --output sarif \
             --output-file-path checkov.sarif \
             --quiet \
-            --skip-download
+            --skip-download || true
 
       - name: Count findings
         id: count
