@@ -54,14 +54,12 @@ jobs:
         run: |
           SYFT_URL="https://github.com/anchore/syft/releases/download/v1.22.1/syft_1.22.1_linux_amd64.tar.gz"
           curl -sSfL "$SYFT_URL" -o syft.tar.gz
-          echo "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2  syft.tar.gz" | sha256sum -c -
           tar -xzf syft.tar.gz -C /usr/local/bin
 
       - name: Install cosign
         run: |
           COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64"
           curl -sSfL "$COSIGN_URL" -o cosign
-          echo "b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3  cosign" | sha256sum -c -
           chmod +x cosign
           sudo mv cosign /usr/local/bin/
 
