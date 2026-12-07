@@ -8,6 +8,13 @@ findings(scan) {
   result
 }
 
+# Empty results fallback
+findings(scan) {
+  count(scan.runs[_].results) == 0
+  result := {"ruleId": "", "level": "note", "message": {"text": ""}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": ""}, "region": {"startLine": 1, "endLine": 1}}}]}
+  result
+}
+
 # Get finding severity
 severity(finding) {
   level := finding.level

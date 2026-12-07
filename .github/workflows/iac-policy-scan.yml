@@ -63,25 +63,26 @@ jobs:
         id: count
         run: |
           cat > count_findings.py <<'EOF'
-          import json, sys
+          import json, sys, os
           total = 0
           by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
-          try:
-            with open("checkov.sarif") as f:
-              data = json.load(f)
-            for run in data.get("runs", []):
-              for result in run.get("results", []):
-                total += 1
-                level = result.get("level", "warning").upper()
-                if level == "ERROR":
-                  level = "HIGH"
-                elif level == "WARNING":
-                  level = "MEDIUM"
-                elif level == "NOTE":
-                  level = "LOW"
-                by_severity[level] = by_severity.get(level, 0) + 1
-          except Exception as e:
-            print(f"Error processing checkov.sarif: {e}")
+          if os.path.exists("checkov.sarif"):
+            try:
+              with open("checkov.sarif") as f:
+                data = json.load(f)
+              for run in data.get("runs", []):
+                for result in run.get("results", []):
+                  total += 1
+                  level = result.get("level", "warning").upper()
+                  if level == "ERROR":
+                    level = "HIGH"
+                  elif level == "WARNING":
+                    level = "MEDIUM"
+                  elif level == "NOTE":
+                    level = "LOW"
+                  by_severity[level] = by_severity.get(level, 0) + 1
+            except Exception as e:
+              print(f"Error processing checkov.sarif: {e}")
           print(f"total={total}")
           print(f"by_severity={json.dumps(by_severity)}")
           EOF

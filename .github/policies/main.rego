@@ -7,10 +7,20 @@ import lib.github
 # Main evaluation - called by policy-gate workflow
 
 # Extract all violations from all scans
+# Handle empty scans array gracefully
 violations := violation {
   some scanner
   scanner := input.scans[_]
   violation := sarif_findings(scanner, input.enforcement_level)
+}
+
+violations := [] {
+  not any_scan
+}
+
+any_scan {
+  some scanner
+  scanner := input.scans[_]
 }
 
 # SARIF findings with enforcement context
@@ -18,8 +28,7 @@ sarif_findings(scan, enforcement_level) := violation {
   some finding
   finding := sarif.findings(scan)
   severity := sarif.severity(finding)
-  
-  # Always annotate
+
   violation := {
     "rule_id": sarif.rule_id(finding),
     "severity": severity,
@@ -63,4 +72,8 @@ annotations := annotation {
     "message": v.message,
     "title": v.rule_id
   }
+}
+
+annotations := [] {
+  count(violations) == 0
 }
