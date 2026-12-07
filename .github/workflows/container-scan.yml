@@ -174,7 +174,7 @@ jobs:
 
       - name: Upload metrics artifact
         if: ${{ steps.dockerfiles.outputs.count > 0 }}
-        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
           path: metrics.json
@@ -182,7 +182,7 @@ jobs:
 
       - name: Upload SARIF artifact (backup)
         if: ${{ steps.dockerfiles.outputs.count > 0 }}
-        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
           path: container.sarif
