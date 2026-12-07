@@ -1,0 +1,24 @@
+{
+  "approved": [
+    "docker.io/library/ubuntu:22.04",
+    "docker.io/library/ubuntu:24.04",
+    "docker.io/library/alpine:3.19",
+    "docker.io/library/alpine:3.20",
+    "docker.io/library/python:3.11-slim",
+    "docker.io/library/python:3.12-slim",
+    "docker.io/library/node:20-alpine",
+    "docker.io/library/node:22-alpine",
+    "docker.io/library/golang:1.22-alpine",
+    "docker.io/library/golang:1.23-alpine",
+    "gcr.io/distroless/base:nonroot",
+    "gcr.io/distroless/python3:nonroot",
+    "gcr.io/distroless/nodejs:nonroot",
+    "gcr.io/distroless/static:nonroot"
+  ],
+  "registries": [
+    "docker.io",
+    "gcr.io",
+    "ghcr.io",
+    "quay.io"
+  ]
+}

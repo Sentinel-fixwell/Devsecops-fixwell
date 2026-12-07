@@ -1,0 +1,125 @@
+name: Reusable Filesystem Scan
+description: Trivy filesystem vulnerability scan
+on:
+  workflow_call:
+    inputs:
+      scan-path:
+        type: string
+        default: '.'
+      sarif-category:
+        type: string
+        required: true
+      severity-threshold:
+        type: string
+        default: 'HIGH'
+      fail-on-severity:
+        type: boolean
+        default: true
+      verify-checksums:
+        type: boolean
+        default: true
+    outputs:
+      sarif-file:
+        description: "Path to SARIF output file"
+        value: ${{ steps.upload.outputs.sarif-file }}
+      findings-count:
+        description: "Count of findings by severity"
+        value: ${{ steps.count.outputs.total }}
+      metrics-file:
+        description: "Path to scan metrics JSON"
+        value: ${{ steps.metrics.outputs.file }}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  filesystem-scan:
+    name: Filesystem Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: |
+          TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.68.2/trivy_0.68.2_Linux-64bit.tar.gz"
+          curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
+          echo "d2c5b8e7f3a1b4c6d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz -C /usr/local/bin
+
+      - name: Run Trivy FS
+        run: |
+          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }}
+
+      - name: Count findings
+        id: count
+        run: |
+          cat > count_findings.py <<'EOF'
+          import json, sys
+          total = 0
+          by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
+          try:
+            with open("trivy-fs.sarif") as f:
+              data = json.load(f)
+            for run in data.get("runs", []):
+              for result in run.get("results", []):
+                total += 1
+                level = result.get("level", "warning").upper()
+                if level == "ERROR":
+                  level = "HIGH"
+                elif level == "WARNING":
+                  level = "MEDIUM"
+                elif level == "NOTE":
+                  level = "LOW"
+                by_severity[level] = by_severity.get(level, 0) + 1
+          except Exception as e:
+            print(f"Error: {e}")
+          print(f"total={total}")
+          print(f"by_severity={json.dumps(by_severity)}")
+          EOF
+          python3 count_findings.py >> $GITHUB_OUTPUT
+
+      - name: Upload Trivy FS SARIF
+        id: upload
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
+        with:
+          sarif_file: trivy-fs.sarif
+          category: ${{ inputs.sarif-category }}
+
+      - name: Generate scan metrics
+        id: metrics
+        run: |
+          DURATION=$((SECONDS - START_TIME))
+          cat > metrics.json <<EOF
+          {
+            "scanner": "${{ inputs.sarif-category }}",
+            "duration_seconds": $DURATION,
+            "findings_count": ${{ steps.count.outputs.total }},
+            "severity_breakdown": ${{ steps.count.outputs.by_severity }},
+            "scan_path": "${{ inputs.scan-path }}",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "file=metrics.json" >> $GITHUB_OUTPUT
+
+      - name: Upload metrics artifact
+        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        with:
+          name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
+          path: metrics.json
+          retention-days: 30
+
+      - name: Upload SARIF artifact (backup)
+        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        with:
+          name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
+          path: trivy-fs.sarif
+          retention-days: 90
+
+    env:
+      START_TIME: ${{ github.event.workflow_run.created_at || github.event.pull_request.created_at || github.event.head_commit.timestamp || '0' }}

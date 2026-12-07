@@ -6,7 +6,7 @@
 
 **Key Security Decisions:**
 * OIDC used instead of static credentials, providing short-lived, temporary access.
-* Trust policy enforces immutable subject format (`repo:195695112@1482602789:ref:refs/heads/main`) for strict source control binding.
+* Trust policy enforces immutable subject format for strict source control binding.
 * Permissions policy (`aws/permissions-policy.json`) adheres to **Least Privilege**, scoping actions exclusively to `arn:aws:s3:::sentinel-fixwell-dso-02/*` and specific CloudFormation stacks, avoiding `Resource: "*"` on sensitive APIs.
 
 **Implementation Notes:**

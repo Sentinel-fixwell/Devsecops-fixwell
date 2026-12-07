@@ -1,0 +1,37 @@
+{
+  "terraform": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "iac-policy": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "secrets": {
+    "warn": ["CRITICAL", "HIGH"],
+    "enforce-critical": ["CRITICAL", "HIGH"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "sast": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "container": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "filesystem": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  },
+  "dependencies": {
+    "warn": ["CRITICAL", "HIGH", "MEDIUM"],
+    "enforce-critical": ["CRITICAL", "HIGH"],
+    "enforce-full": ["CRITICAL", "HIGH"]
+  }
+}

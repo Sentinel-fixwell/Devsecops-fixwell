@@ -1,0 +1,20 @@
+{
+  "levels": {
+    "warn": {
+      "description": "Annotations only, never fails pipeline",
+      "branches": ["dso-*", "dev/*", "feature/*", "test/*", "chore/*"],
+      "fail_on": []
+    },
+    "enforce-critical": {
+      "description": "Fail on CRITICAL findings only",
+      "branches": ["main", "release/*", "hotfix/*"],
+      "fail_on": ["CRITICAL"]
+    },
+    "enforce-full": {
+      "description": "Fail on HIGH and CRITICAL findings",
+      "branches": ["production/*", "prod/*"],
+      "fail_on": ["CRITICAL", "HIGH"]
+    }
+  },
+  "default": "enforce-full"
+}

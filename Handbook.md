@@ -114,7 +114,7 @@ terraform init
 ### DSO-02 Components
 - **OIDC Provider:** `token.actions.githubusercontent.com` (ARN: `arn:aws:iam::610287663715:oidc-provider/token.actions.githubusercontent.com`)
 - **IAM Role:** `GitHubActions-DevsecopsFixwell`
-- **Trust Policy:** Immutable subject format (`repo:195695112@1482602789:ref:refs/heads/main`)
+- **Trust Policy:** Immutable subject format (repo-specific, see `aws/trust-policy.json`)
 - **Permissions Policy:** Least-privilege scoped to S3 bucket (`sentinel-fixwell-dso-02`) and CloudFormation stacks (`DSO-02-Stack`)
 
 ### DSO-02 Files

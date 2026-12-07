@@ -1,0 +1,176 @@
+name: Reusable License Scan
+description: License compliance scanning
+on:
+  workflow_call:
+    inputs:
+      scan-path:
+        type: string
+        default: '.'
+      sarif-category:
+        type: string
+        required: true
+      severity-threshold:
+        type: string
+        default: 'HIGH'
+      fail-on-severity:
+        type: boolean
+        default: true
+      verify-checksums:
+        type: boolean
+        default: true
+    outputs:
+      sarif-file:
+        description: "Path to SARIF output file"
+        value: ${{ steps.upload.outputs.sarif-file }}
+      findings-count:
+        description: "Count of findings by severity"
+        value: ${{ steps.count.outputs.total }}
+      metrics-file:
+        description: "Path to scan metrics JSON"
+        value: ${{ steps.metrics.outputs.file }}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  license-scan:
+    name: License Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install license scanner
+        run: |
+          pip install --quiet license-expression
+          # Using clearlydefined for license detection
+          curl -sSfL https://github.com/clearlydefined/curated-data/releases/latest/download/license-data.json -o licenses.json || true
+
+      - name: Scan licenses
+        run: |
+          cat > scan_licenses.py <<'EOF'
+          import json, os, subprocess, sys
+          sarif = {
+            "version": "2.1.0",
+            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+            "runs": [{
+              "tool": {
+                "driver": {
+                  "name": "License Scanner",
+                  "informationUri": "https://clearlydefined.io/",
+                  "rules": [{
+                    "id": "non-compliant-license",
+                    "name": "Non-Compliant License",
+                    "shortDescription": {"text": "License not in approved list"}
+                  }]
+                }
+              },
+              "results": []
+            }]
+          }
+          # Check common license files
+          approved = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "LGPL-2.1", "LGPL-3.0"}
+          for root, dirs, files in os.walk("${{ inputs.scan-path }}"):
+            for f in files:
+              if f.lower() in ("license", "license.txt", "license.md", "copying", "copying.txt"):
+                path = os.path.join(root, f)
+                try:
+                  with open(path) as fp:
+                    content = fp.read().lower()
+                  # Simple heuristic
+                  found = False
+                  for lic in approved:
+                    if lic.lower() in content:
+                      found = True
+                      break
+                  if not found and "license" in content:
+                    sarif["runs"][0]["results"].append({
+                      "ruleId": "non-compliant-license",
+                      "level": "warning",
+                      "message": {"text": f"Potential non-compliant license in {path}"},
+                      "locations": [{
+                        "physicalLocation": {
+                          "artifactLocation": {"uri": path},
+                          "region": {"startLine": 1}
+                        }
+                      }]
+                    })
+                except:
+                  pass
+          with open("license.sarif", "w") as f:
+            json.dump(sarif, f, indent=2)
+          EOF
+          python3 scan_licenses.py
+
+      - name: Count findings
+        id: count
+        run: |
+          cat > count_findings.py <<'EOF'
+          import json, sys
+          total = 0
+          by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
+          try:
+            with open("license.sarif") as f:
+              data = json.load(f)
+            for run in data.get("runs", []):
+              for result in run.get("results", []):
+                total += 1
+                level = result.get("level", "warning").upper()
+                if level == "ERROR":
+                  level = "HIGH"
+                elif level == "WARNING":
+                  level = "MEDIUM"
+                elif level == "NOTE":
+                  level = "LOW"
+                by_severity[level] = by_severity.get(level, 0) + 1
+          except Exception as e:
+            print(f"Error: {e}")
+          print(f"total={total}")
+          print(f"by_severity={json.dumps(by_severity)}")
+          EOF
+          python3 count_findings.py >> $GITHUB_OUTPUT
+
+      - name: Upload License SARIF
+        id: upload
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
+        with:
+          sarif_file: license.sarif
+          category: ${{ inputs.sarif-category }}
+
+      - name: Generate scan metrics
+        id: metrics
+        run: |
+          DURATION=$((SECONDS - START_TIME))
+          cat > metrics.json <<EOF
+          {
+            "scanner": "${{ inputs.sarif-category }}",
+            "duration_seconds": $DURATION,
+            "findings_count": ${{ steps.count.outputs.total }},
+            "severity_breakdown": ${{ steps.count.outputs.by_severity }},
+            "scan_path": "${{ inputs.scan-path }}",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "file=metrics.json" >> $GITHUB_OUTPUT
+
+      - name: Upload metrics artifact
+        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        with:
+          name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
+          path: metrics.json
+          retention-days: 30
+
+      - name: Upload SARIF artifact (backup)
+        uses: actions/upload-artifact@4b3b4e3c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        with:
+          name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
+          path: license.sarif
+          retention-days: 90
+
+    env:
+      START_TIME: ${{ github.event.workflow_run.created_at || github.event.pull_request.created_at || github.event.head_commit.timestamp || '0' }}
