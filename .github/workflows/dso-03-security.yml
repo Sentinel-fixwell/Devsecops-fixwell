@@ -143,17 +143,7 @@ jobs:
       - determine-enforcement
     if: always()
     with:
-      scan-results: ${{ toJson([
-        terraform-scan.outputs.sarif-file,
-        iac-policy-scan.outputs.sarif-file,
-        secrets-scan.outputs.sarif-file,
-        sast-scan.outputs.sarif-file,
-        container-scan.outputs.sarif-file,
-        filesystem-scan.outputs.sarif-file,
-        yaml-lint.outputs.sarif-file,
-        markdown-lint.outputs.sarif-file,
-        license-scan.outputs.sarif-file
-      ]) }}
+      # scan-results omitted: policy-gate auto-discovers SARIF artifacts via find
       policy-bundle: ".github/policies"
       enforcement-level: ${{ needs.determine-enforcement.outputs.level }}
       branch-context: ${{ needs.determine-enforcement.outputs.branch }}
@@ -184,19 +174,19 @@ jobs:
       - name: Download SARIF artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: *-sarif-*
+          pattern: '*-sarif-*'
           path: artifacts/sarif
 
       - name: Download policy report
         uses: actions/download-artifact@v4
         with:
-          pattern: policy-gate-*
+          pattern: 'policy-gate-*'
           path: artifacts/policy
 
       - name: Download metrics artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: *-metrics-*
+          pattern: '*-metrics-*'
           path: artifacts/metrics
 
       - name: Upload consolidated artifacts
@@ -209,20 +199,19 @@ jobs:
   all-scans-passed:
     name: All Scans Passed
     runs-on: ubuntu-24.04
-    needs: [
-      terraform-scan,
-      iac-policy-scan,
-      secrets-scan,
-      sast-scan,
-      container-scan,
-      filesystem-scan,
-      yaml-lint,
-      markdown-lint,
-      license-scan,
-      sbom-generate,
-      policy-gate,
-      consolidate-artifacts
-    ]
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - policy-gate
+      - consolidate-artifacts
     if: always()
     permissions:
       contents: read
