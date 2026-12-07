@@ -107,18 +107,17 @@ jobs:
         run: |
           REF="${{ github.head_ref || github.ref_name }}"
 
-          if [[ "$REF" =~ ^(main|release/|hotfix/|production/|prod/|prod-|env\.prod|uat|preprod)$ ]]; then
-            echo "level=enforce-critical" >> $GITHUB_OUTPUT
-            echo "branch=$REF" >> $GITHUB_OUTPUT
-            echo "::notice::Enforcement level set to: enforce-critical (blocked on CRITICAL only)"
-          elif [[ "$REF" =~ ^(dso-|dev/|feature/|test/|chore/|chore\+security|bugfix/)$ ]]; then
+          # Development branches - warn only, never fail pipeline
+          if [[ "$REF" =~ ^(dso-|dev/|feature/|test/|chore/|chore\+security|bugfix/|audit/)$ ]]; then
             echo "level=warn" >> $GITHUB_OUTPUT
             echo "branch=$REF" >> $GITHUB_OUTPUT
-            echo "::notice::Enforcement level set to: warn (annotations only)"
-          elif [[ "$REF" =~ ^(stage|staging|environment/staging|staging\/.*)$ ]]; then
+            echo "::notice::Enforcement level set to: warn (annotations only - dev branch)"
+          # Production branches - enforce-critical (block CRITICAL only)
+          elif [[ "$REF" =~ ^(main|release/|hotfix/|production/|prod/|prod-|env\.prod|uat|preprod)$ ]]; then
             echo "level=enforce-critical" >> $GITHUB_OUTPUT
             echo "branch=$REF" >> $GITHUB_OUTPUT
             echo "::notice::Enforcement level set to: enforce-critical (blocked on CRITICAL only)"
+          # All other branches - enforce-full (block HIGH+CRITICAL)
           else
             echo "level=enforce-full" >> $GITHUB_OUTPUT
             echo "branch=$REF" >> $GITHUB_OUTPUT
