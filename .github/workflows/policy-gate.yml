@@ -5,8 +5,9 @@ on:
     inputs:
       scan-results:
         type: string
-        description: "JSON array of SARIF file paths"
-        required: true
+        description: "JSON array of SARIF file paths (optional - auto-discovered if omitted)"
+        required: false
+        default: ''
       policy-bundle:
         type: string
         description: "Path to OPA policy bundle directory"
