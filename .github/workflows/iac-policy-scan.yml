@@ -66,7 +66,7 @@ jobs:
           # Ensure checkov.sarif exists (fallback if checkov didn't write it)
           # checkov may write checkov.sarif as a directory; normalize to a single SARIF file
           if [ -d checkov.sarif ]; then
-            SARIF_FILE=$(find checkov.sarif -name "*.sarif" 2>/dev/null | head -1)
+            SARIF_FILE=$(find checkov.sarif -mindepth 1 -type f \( -name "*.sarif" -o -name "*.json" \) 2>/dev/null | head -1)
             if [ -n "$SARIF_FILE" ]; then
               cp "$SARIF_FILE" checkov.sarif.tmp
               rm -rf checkov.sarif
@@ -86,7 +86,7 @@ jobs:
           import json, sys, os
           total = 0
           by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
-          if os.path.exists("checkov.sarif"):
+          if os.path.isfile("checkov.sarif"):
             try:
               with open("checkov.sarif") as f:
                 data = json.load(f)
