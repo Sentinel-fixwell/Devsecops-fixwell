@@ -21,13 +21,13 @@ on:
     outputs:
       sarif-file:
         description: "Path to SARIF output file"
-        value: ${{ steps.upload.outputs.sarif-file }}
+        value: ${{ jobs.terraform-scan.outputs.sarif-file }}
       findings-count:
         description: "Count of findings by severity"
-        value: ${{ steps.count.outputs.total }}
+        value: ${{ jobs.terraform-scan.outputs.findings-count }}
       metrics-file:
         description: "Path to scan metrics JSON"
-        value: ${{ steps.metrics.outputs.file }}
+        value: ${{ jobs.terraform-scan.outputs.metrics-file }}
 
 permissions:
   contents: read
@@ -38,6 +38,10 @@ jobs:
     name: Terraform Scan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      sarif-file: ${{ steps.upload.outputs.sarif-file }}
+      findings-count: ${{ steps.count.outputs.total }}
+      metrics-file: ${{ steps.metrics.outputs.file }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

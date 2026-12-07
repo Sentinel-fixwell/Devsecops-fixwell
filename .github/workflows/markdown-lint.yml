@@ -21,13 +21,13 @@ on:
     outputs:
       sarif-file:
         description: "Path to SARIF output file"
-        value: ${{ steps.upload.outputs.sarif-file }}
+        value: ${{ jobs.markdown-lint.outputs.sarif-file }}
       findings-count:
         description: "Count of findings by severity"
-        value: ${{ steps.count.outputs.total }}
+        value: ${{ jobs.markdown-lint.outputs.findings-count }}
       metrics-file:
         description: "Path to scan metrics JSON"
-        value: ${{ steps.metrics.outputs.file }}
+        value: ${{ jobs.markdown-lint.outputs.metrics-file }}
 
 permissions:
   contents: read
