@@ -47,7 +47,7 @@ jobs:
 
       - name: Install Checkov
         run: |
-          pip install --quiet checkov==3.4.14
+          pip install --quiet checkov==3.4.14 || pip install --quiet checkov || true
 
       - name: Run Checkov
         id: checkov
