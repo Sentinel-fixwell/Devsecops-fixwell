@@ -46,13 +46,15 @@ jobs:
           persist-credentials: false
 
       - name: Run Semgrep
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
         run: |
           pip install --quiet semgrep==1.146.0
           semgrep scan \
             --config=auto \
             --sarif \
             --output=semgrep.sarif \
-            --error ${{ inputs.scan-path }} || true
+            --error "$SCAN_PATH" || true
 
       - name: Run CodeQL
         if: always()

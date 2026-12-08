@@ -52,6 +52,8 @@ jobs:
           curl -sSfL https://github.com/clearlydefined/curated-data/releases/latest/download/license-data.json -o licenses.json || true
 
       - name: Scan licenses
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
         run: |
           cat > scan_licenses.py <<'EOF'
           import json, os, subprocess, sys
@@ -75,7 +77,7 @@ jobs:
           }
           # Check common license files
           approved = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "LGPL-2.1", "LGPL-3.0"}
-          for root, dirs, files in os.walk("${{ inputs.scan-path }}"):
+          for root, dirs, files in os.walk(os.environ["SCAN_PATH"]):
             for f in files:
               if f.lower() in ("license", "license.txt", "license.md", "copying", "copying.txt"):
                 path = os.path.join(root, f)
@@ -144,15 +146,20 @@ jobs:
 
       - name: Generate scan metrics
         id: metrics
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
+          TOTAL: ${{ steps.count.outputs.total }}
+          BY_SEVERITY: ${{ steps.count.outputs.by_severity }}
         run: |
           DURATION=$((SECONDS - START_TIME))
           cat > metrics.json <<EOF
           {
-            "scanner": "${{ inputs.sarif-category }}",
+            "scanner": "$SARIF_CATEGORY",
             "duration_seconds": $DURATION,
-            "findings_count": ${{ steps.count.outputs.total }},
-            "severity_breakdown": ${{ steps.count.outputs.by_severity }},
-            "scan_path": "${{ inputs.scan-path }}",
+            "findings_count": $TOTAL,
+            "severity_breakdown": $BY_SEVERITY,
+            "scan_path": "$SCAN_PATH",
             "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF

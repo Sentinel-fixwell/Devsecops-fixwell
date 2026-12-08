@@ -52,8 +52,10 @@ jobs:
           tar -xzf trivy.tar.gz -C /usr/local/bin
 
       - name: Run Trivy FS
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
         run: |
-          trivy fs --format sarif --output trivy-fs.sarif ${{ inputs.scan-path }} || true
+          trivy fs --format sarif --output trivy-fs.sarif "$SCAN_PATH" || true
 
       - name: Count findings
         id: count
@@ -92,15 +94,20 @@ jobs:
 
       - name: Generate scan metrics
         id: metrics
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
+          TOTAL: ${{ steps.count.outputs.total }}
+          BY_SEVERITY: ${{ steps.count.outputs.by_severity }}
         run: |
           DURATION=$((SECONDS - START_TIME))
           cat > metrics.json <<EOF
           {
-            "scanner": "${{ inputs.sarif-category }}",
+            "scanner": "$SARIF_CATEGORY",
             "duration_seconds": $DURATION,
-            "findings_count": ${{ steps.count.outputs.total }},
-            "severity_breakdown": ${{ steps.count.outputs.by_severity }},
-            "scan_path": "${{ inputs.scan-path }}",
+            "findings_count": $TOTAL,
+            "severity_breakdown": $BY_SEVERITY,
+            "scan_path": "$SCAN_PATH",
             "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF

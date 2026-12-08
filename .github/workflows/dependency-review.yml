@@ -113,15 +113,18 @@ jobs:
 
       - name: Generate scan metrics
         id: metrics
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
         run: |
           DURATION=$((SECONDS - START_TIME))
           cat > metrics.json <<EOF
           {
-            "scanner": "${{ inputs.sarif-category }}",
+            "scanner": "$SARIF_CATEGORY",
             "duration_seconds": $DURATION,
             "findings_count": 0,
             "severity_breakdown": {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0},
-            "scan_path": "${{ inputs.scan-path }}",
+            "scan_path": "$SCAN_PATH",
             "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF

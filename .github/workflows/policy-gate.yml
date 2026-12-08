@@ -73,9 +73,10 @@ jobs:
 
       - name: Collect SARIF files
         id: collect
+        env:
+          SCAN_RESULTS: ${{ inputs.scan-results }}
         run: |
-          # Use scan-results input or find downloaded artifacts
-          SCAN_RESULTS='${{ inputs.scan-results }}'
+          SCAN_RESULTS="$SCAN_RESULTS"
           if [ "$SCAN_RESULTS" != "" ] && [ "$SCAN_RESULTS" != "[]" ]; then
             echo "$SCAN_RESULTS" | jq -r '.[]' > sarif_files.txt
           else
@@ -85,10 +86,19 @@ jobs:
 
       - name: Prepare policy input
         id: prepare
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          BRANCH_CONTEXT: ${{ inputs.branch-context }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          ENFORCEMENT_LEVEL: ${{ inputs.enforcement-level }}
         run: |
           cat > prepare_input.py <<'EOF'
           import json, os, sys, subprocess
-          
+
           # Load all SARIF files
           scans = []
           with open("sarif_files.txt") as f:
@@ -97,39 +107,40 @@ jobs:
               if os.path.exists(path):
                 with open(path) as fp:
                   scans.append(json.load(fp))
-          
-          # Get GitHub context
+
+          # Get GitHub context from environment
           github_context = {
-            "repository": "${{ github.repository }}",
-            "ref": "${{ github.ref }}",
-            "sha": "${{ github.sha }}",
-            "event_name": "${{ github.event_name }}",
-            "actor": "${{ github.actor }}",
-            "branch": "${{ inputs.branch-context }}",
-            "pr_number": "${{ inputs.pr-number }}",
-            "enforcement_level": "${{ inputs.enforcement-level }}"
+            "repository": os.environ["GITHUB_REPOSITORY"],
+            "ref": os.environ["GITHUB_REF"],
+            "sha": os.environ["GITHUB_SHA"],
+            "event_name": os.environ["GITHUB_EVENT_NAME"],
+            "actor": os.environ["GITHUB_ACTOR"],
+            "branch": os.environ["BRANCH_CONTEXT"],
+            "pr_number": os.environ["PR_NUMBER"],
+            "enforcement_level": os.environ["ENFORCEMENT_LEVEL"]
           }
-          
+
           # Get commit info if PR
           commits = []
-          if "${{ inputs.pr-number }}" != "":
+          pr_number = os.environ["PR_NUMBER"]
+          if pr_number != "":
             try:
               result = subprocess.run(
-                ["gh", "api", f"/repos/${{ github.repository }}/pulls/${{ inputs.pr-number }}/commits"],
+                ["gh", "api", f"/repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{pr_number}/commits"],
                 capture_output=True, text=True, check=True
               )
               commits = json.loads(result.stdout)
             except:
               pass
-          
+
           input_data = {
             "scans": scans,
             "github": github_context,
             "commits": commits,
-            "enforcement_level": "${{ inputs.enforcement-level }}",
-            "branch": "${{ inputs.branch-context }}"
+            "enforcement_level": os.environ["ENFORCEMENT_LEVEL"],
+            "branch": os.environ["BRANCH_CONTEXT"]
           }
-          
+
           with open("policy_input.json", "w") as f:
             json.dump(input_data, f, indent=2)
           EOF
