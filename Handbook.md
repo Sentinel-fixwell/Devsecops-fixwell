@@ -253,7 +253,7 @@ jobs:
 
 ### Policy Gate Flow
 
-```
+```text
 All Scanner Jobs (Parallel) →
 
 Determine Enforcement Level →
