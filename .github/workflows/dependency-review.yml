@@ -13,8 +13,8 @@ on:
         type: string
         default: 'HIGH'
       fail-on-severity:
-        type: boolean
-        default: true
+        type: string
+        default: 'high'
       verify-checksums:
         type: boolean
         default: true
