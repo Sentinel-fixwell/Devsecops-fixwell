@@ -138,7 +138,7 @@ terraform init
 
 ### DSO-03 Components
 
-#### 1. Reusable Workflow Templates (12 files in `.github/workflows/reusable/`)
+#### 1. Reusable Workflow Templates (12 files in `.github/workflows/`)
 - `terraform-scan.yml` – Terraform fmt/validate/plan + Gitleaks
 - `iac-policy-scan.yml` – Checkov (TF, K8s, CFN) + OPA policies
 - `secrets-scan.yml` – Gitleaks + TruffleHog
@@ -157,15 +157,19 @@ terraform init
 - Determines enforcement level based on branch context
 - Consolidates SARIF files and metrics from all scans
 - Runs policy gate after all scans complete
+- CI verified green (GitHub Actions run 47946683911)
+- PR #4: https://github.com/enofei/Devsecops-fixwell/pull/4
 
 #### 3. Policy Gate with Graduated Enforcement
-- **Warn mode** (dso-*, dev/*, feature/*, test/*, chore/*)
+- **Warn mode** (dso-*, dev/*, feature/*, test/*, chore/*, chore+security, bugfix/*, audit/*)
   - Annotates PR with violations
   - Never fails pipeline
-- **Enforce-Critical mode** (main, release/*, hotfix/*, production/*)
+- **Enforce-Critical mode** (main, release/*, hotfix/*, production/*, prod/*, prod-*, env.prod, uat, preprod)
   - Fails pipeline ONLY on CRITICAL findings
 - **Enforce-Full mode** (all other branches/staging)
   - Fails pipeline on HIGH + CRITICAL findings
+
+**Action Version Pinning:** All `actions/upload-artifact`, `actions/download-artifact`, and `actions/dependency-review-action` usages pinned to immutable commit SHAs in `.github/actions/versions.yml`.
 
 #### 4. OPA Policy Bundle (`.github/policies/`)
 - Centralized policy evaluation rules (Rego)
@@ -212,7 +216,7 @@ env:
 
 jobs:
   security:
-    uses: Sentinel-fixwell/Devsecops-fixwell/.github/workflows/dso-03-security.yml@main
+    uses: enofei/Devsecops-fixwell/.github/workflows/dso-03-security.yml@main
     with:
       ALLOW_HIGH: ${{ vars.ALLOW_HIGH || false }}
     secrets: inherit
