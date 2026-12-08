@@ -158,9 +158,10 @@ terraform init
 - Consolidates SARIF files and metrics from all scans
 - Runs policy gate after all scans complete
 - CI verified green (GitHub Actions run 47959031002)
-- PR #4: https://github.com/enofei/Devsecops-fixwell/pull/4
+- PR #4: <https://github.com/enofei/Devsecops-fixwell/pull/4>
 
 #### 3. Policy Gate with Graduated Enforcement
+
 - **Warn mode** (dso-*, dev/*, feature/*, test/*, chore/*, chore+security, bugfix/*, audit/*)
   - Annotates PR with violations
   - Never fails pipeline
@@ -168,6 +169,8 @@ terraform init
   - Fails pipeline ONLY on CRITICAL findings
 - **Enforce-Full mode** (all other branches/staging)
   - Fails pipeline on HIGH + CRITICAL findings
+  - Also blocks on MEDIUM for hardened environments
+  - Recommended: enable for staging/environments
 
 **Action Version Pinning:** All `actions/upload-artifact`, `actions/download-artifact`, and `actions/dependency-review-action` usages pinned to immutable commit SHAs in `.github/actions/versions.yml`.
 
@@ -240,6 +243,7 @@ jobs:
 ```
 
 ### Branch Enforcement Mapping
+
 | Branch Pattern | Enforcement Level | Blocks |
 |----------------|-------------------|--------|
 | `main`, `release/*`, `hotfix/*` | `enforce-critical` | CRITICAL only |
@@ -247,17 +251,25 @@ jobs:
 | `production/*`, `prod/*` | `enforce-full` | HIGH + CRITICAL |
 | Other (default) | `enforce-full` | HIGH + CRITICAL |
 
+  (empty)
 ### Policy Gate Flow
+
 ```
-All Scanner Jobs (Parallel) → 
-Determine Enforcement Level → 
-Policy Gate (OPA Eval) → 
-Annotate PR or Fail Pipeline → 
-Consolidate Artifacts → 
+All Scanner Jobs (Parallel) →
+
+Determine Enforcement Level →
+
+Policy Gate (OPA Eval) →
+
+Annotate PR or Fail Pipeline →
+
+Consolidate Artifacts →
+
 Final Status Check (branch protection)
 ```
 
 ### Enforcement Level Details
+
 | Level | Branches | Fails On | Use Case |
 |-------|----------|----------|----------|
 | **warn** | `dso-*`, `dev/*`, `feature/*`, `test/*`, `chore/*` | Never (annotations only) | Development/test branches |
