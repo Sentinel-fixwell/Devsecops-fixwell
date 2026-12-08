@@ -150,6 +150,10 @@ jobs:
 
       - name: Evaluate policies with OPA
         id: eval
+        env:
+          POLICY_BUNDLE: ${{ inputs.policy-bundle }}
+          ENFORCEMENT_LEVEL: ${{ inputs.enforcement-level }}
+          FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
         run: |
           cat > eval_policy.py <<'EOF'
           import json, subprocess, sys, os
