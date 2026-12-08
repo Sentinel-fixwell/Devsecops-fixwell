@@ -47,10 +47,10 @@ jobs:
 
       - name: Dependency Review
         id: dep-review
-        uses: actions/dependency-review-action@4081bf99e2866ebe428fc0477b69eb4fcda7220a
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           config-file: '.github/dependency-review-config.yml'
-          fail-on-severity: ${{ inputs.severity-threshold }}
+          fail-on-severity: ${{ inputs.fail-on-severity }}
 
       - name: Generate SARIF from results
         run: |
@@ -106,7 +106,7 @@ jobs:
 
       - name: Upload Dependency Review SARIF
         id: upload
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: dependency-review.sarif
           category: ${{ inputs.sarif-category }}

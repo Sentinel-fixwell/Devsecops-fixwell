@@ -65,7 +65,7 @@ jobs:
       - name: Install cosign
         run: |
           # TODO: Obtain real SHA256 and uncomment verification below
-          COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64"
+          COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64"
           curl -sSfL "$COSIGN_URL" -o cosign
           chmod +x cosign
           sudo mv cosign /usr/local/bin/
@@ -159,7 +159,7 @@ jobs:
       - name: Upload Container SARIF
         id: upload
         if: ${{ steps.dockerfiles.outputs.count > 0 }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: container.sarif
           category: ${{ inputs.sarif-category }}

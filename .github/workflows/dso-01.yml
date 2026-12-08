@@ -96,9 +96,9 @@ jobs:
         if: always()
         run: |
           if [ -f ".markdownlint.json" ]; then
-            npx --yes markdownlint-cli --config .markdownlint.json --ignore docs/ '**/*.md'
+            npx -y markdownlint-cli@0.44.0 --config .markdownlint.json --ignore docs/ '**/*.md'
           else
-            npx --yes markdownlint-cli --ignore docs/ '**/*.md'
+            npx -y markdownlint-cli@0.44.0 --ignore docs/ '**/*.md'
           fi
 
       - name: Install TruffleHog 3.100.1
@@ -114,8 +114,8 @@ jobs:
         run: trufflehog git file://$GITHUB_WORKSPACE --only-verified
 
       # === SUPPLY CHAIN ===
-      - name: Install Checkov 3.2.38
-        run: pip install --quiet checkov==3.2.38
+      - name: Install Checkov 3.4.14
+        run: pip install --quiet checkov==3.4.14
 
       - name: Checkov scan
         if: always()
@@ -137,19 +137,19 @@ jobs:
 
       # === SARIF UPLOADS ===
       - name: Upload Gitleaks SARIF
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: gitleaks.sarif
           category: "gitleaks"
 
       - name: Upload Checkov SARIF
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: checkov.sarif
           category: "checkov"
 
       - name: Upload Semgrep SARIF
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: semgrep.sarif
           category: "semgrep"

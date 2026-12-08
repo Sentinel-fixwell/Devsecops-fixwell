@@ -61,7 +61,7 @@ jobs:
       - name: Install OPA
         run: |
           # TODO: Obtain real SHA256 and uncomment verification below
-          OPA_URL="https://github.com/open-policy-agent/opa/releases/download/v0.67.0/opa_linux_amd64_static"
+          OPA_URL="https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
           curl -sSfL "$OPA_URL" -o opa
           chmod +x opa
           sudo mv opa /usr/local/bin/

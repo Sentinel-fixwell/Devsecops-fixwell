@@ -113,7 +113,7 @@ jobs:
 
       - name: Upload Checkov SARIF
         id: upload
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: checkov.sarif
           category: ${{ inputs.sarif-category }}
