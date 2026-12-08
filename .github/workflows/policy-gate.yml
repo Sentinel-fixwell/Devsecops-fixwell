@@ -179,9 +179,11 @@ jobs:
           annotations = opa_query("data.policy.annotations") or []
 
           # Write structured outputs to GITHUB_OUTPUT (key=value only)
+          # Sanitize result_val to prevent GITHUB_OUTPUT injection via newlines
+          safe_result = str(result_val).replace("\n", "").replace("\r", "")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             out.write(f"violations={json.dumps(violations)}\n")
-            out.write(f"result={result_val}\n")
+            out.write(f"result={safe_result}\n")
             out.write(f"annotations={json.dumps(annotations)}\n")
 
           # Output annotations for GitHub (go to stdout, not GITHUB_OUTPUT)

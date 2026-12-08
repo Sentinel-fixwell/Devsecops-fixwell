@@ -49,7 +49,8 @@ jobs:
         run: |
           # TODO: Add --require-hashes once checksum available
           pip install --quiet license-expression==30.4.4
-          # Using clearlydefined for license detection
+          # Clearlydefined has no stable releases; license data download is optional
+          # License scanning uses license-expression pip package (pinned to 30.4.4)
           curl -sSfL https://github.com/clearlydefined/curated-data/releases/latest/download/license-data.json -o licenses.json || true
 
       - name: Scan licenses
