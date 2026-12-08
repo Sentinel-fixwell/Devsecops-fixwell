@@ -95,6 +95,8 @@ jobs:
           BRANCH_CONTEXT: ${{ inputs.branch-context }}
           PR_NUMBER: ${{ inputs.pr-number }}
           ENFORCEMENT_LEVEL: ${{ inputs.enforcement-level }}
+          POLICY_BUNDLE: ${{ inputs.policy-bundle }}
+          FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
         run: |
           cat > prepare_input.py <<'EOF'
           import json, os, sys, subprocess
@@ -157,7 +159,7 @@ jobs:
             r = subprocess.run([
               "opa", "eval",
               "-i", "policy_input.json",
-              "-d", "${{ inputs.policy-bundle }}",
+              "-d", os.environ["POLICY_BUNDLE"],
               query,
               "--format", "json"
             ], capture_output=True, text=True)
@@ -181,8 +183,8 @@ jobs:
                   f"file={ann['path']},line={ann['start_line']},endLine={ann['end_line']}::{ann['message']}")
 
           # Exit based on enforcement level
-          enforcement = "${{ inputs.enforcement-level }}"
-          fail_on_violation = "${{ inputs.fail-on-violation }}" == "true"
+          enforcement = os.environ["ENFORCEMENT_LEVEL"]
+          fail_on_violation = os.environ["FAIL_ON_VIOLATION"] == "true"
 
           has_failures = any(a["annotation_level"] == "failure" for a in annotations)
 

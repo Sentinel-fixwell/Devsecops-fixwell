@@ -109,7 +109,9 @@ jobs:
           tar -xzf trufflehog.tar.gz -C /usr/local/bin
 
       - name: Run TruffleHog
-        run: trufflehog git file://${{ github.workspace }} --only-verified
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: trufflehog git file://$GITHUB_WORKSPACE --only-verified
 
       # === SUPPLY CHAIN ===
       - name: Install Checkov 3.2.38
