@@ -1,0 +1,23 @@
+# Dependency Review Configuration
+# Blocks vulnerable dependencies from being merged
+
+versions: []
+
+# Deny vulnerable packages
+deny:
+  - severity:
+      - critical
+      - high
+      - medium
+
+# Allowlist specific packages if needed
+allow: []
+
+# Configuration for package ecosystems
+ecosystems:
+  - name: "github-actions"
+    versions: []
+  - name: "pip"
+    versions: []
+  - name: "npm"
+    versions: []
