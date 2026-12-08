@@ -47,7 +47,7 @@ jobs:
 
       - name: Dependency Review
         id: dep-review
-        uses: actions/dependency-review-action@3c6e4c3e6d8f5b2a1c4d6e7f8a9b0c1d2e3f4a5b
+        uses: actions/dependency-review-action@4081bf99e2866ebe428fc0477b69eb4fcda7220a
         with:
           config-file: '.github/dependency-review-config.yml'
           fail-on-severity: ${{ inputs.severity-threshold }}
@@ -128,14 +128,14 @@ jobs:
           echo "file=metrics.json" >> $GITHUB_OUTPUT
 
       - name: Upload metrics artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
           path: metrics.json
           retention-days: 30
 
       - name: Upload SARIF artifact (backup)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
           path: dependency-review.sarif

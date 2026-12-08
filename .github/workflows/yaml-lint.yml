@@ -171,14 +171,14 @@ jobs:
           echo "file=metrics.json" >> $GITHUB_OUTPUT
 
       - name: Upload metrics artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
           path: metrics.json
           retention-days: 30
 
       - name: Upload SARIF artifact (backup)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
           path: yaml-lint.sarif

@@ -66,7 +66,7 @@ jobs:
           sudo mv opa /usr/local/bin/
 
       - name: Download scan artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@b14cf4c92620c250e1c074ab0a5800e37df86765
         with:
           pattern: '*-sarif-*'
           path: sarif-artifacts
@@ -188,7 +188,7 @@ jobs:
           python3 eval_policy.py
 
       - name: Upload policy evaluation report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: policy-gate-report-${{ github.run_id }}
           path: |
