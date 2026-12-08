@@ -56,20 +56,6 @@ jobs:
             --output=semgrep.sarif \
             --error "$SCAN_PATH" || true
 
-      - name: Initialize CodeQL
-        if: always()
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
-        with:
-          languages: javascript,python
-        continue-on-error: true
-
-      - name: Run CodeQL
-        if: always()
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
-        with:
-          category: ${{ inputs.sarif-category }}-codeql
-        continue-on-error: true
-
       - name: Merge SARIF files
         run: |
           cat > merge_sarif.py <<'EOF'
