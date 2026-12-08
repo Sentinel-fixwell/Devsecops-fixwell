@@ -30,8 +30,7 @@ tools:
 
   trivy:
     version: "0.77.0"
-    # TODO: Obtain real SHA256 and uncomment verification
-    # sha256: "REPLACE-WITH-REAL-SHA256"
+    sha256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
     url: "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
 
   trufflehog:
@@ -44,24 +43,20 @@ tools:
 
   opa:
     version: "1.23.0"
-    # TODO: Obtain real SHA256 and uncomment verification
-    # sha256: "REPLACE-WITH-REAL-SHA256"
+    sha256: "5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
     url: "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
 
   syft:
     version: "v1.57.2"
-    # TODO: Obtain real SHA256 and uncomment verification
-    # sha256: "REPLACE-WITH-REAL-SHA256"
+    sha256: "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b"
     url: "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz"
 
   cosign:
     version: "v3.1.6"
-    # TODO: Obtain real SHA256 and uncomment verification
-    # sha256: "REPLACE-WITH-REAL-SHA256"
+    sha256: "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
     url: "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64"
 
   grype:
     version: "v0.122.1"
-    # TODO: Obtain real SHA256 and uncomment verification
-    # sha256: "REPLACE-WITH-REAL-SHA256"
+    sha256: "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538"
     url: "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz"

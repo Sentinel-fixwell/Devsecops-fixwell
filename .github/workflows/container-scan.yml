@@ -49,24 +49,27 @@ jobs:
 
       - name: Install Trivy
         run: |
-          # TODO: Obtain real SHA256 and uncomment verification below
           TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          TRIVY_SHA256="c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
           curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
+          echo "$TRIVY_SHA256  trivy.tar.gz" | sha256sum -c -
           tar -xzf trivy.tar.gz -C /usr/local/bin
 
       - name: Install Dependency-Check
         run: |
-          # TODO: Obtain real SHA256 and uncomment verification below
           DEPCHECK_URL="https://github.com/jeremylong/DependencyCheck/releases/download/v10.0.1/dependency-check-10.0.1-release.zip"
+          DEPCHECK_SHA256="fe91cca837abac61887fa35b7da4da8906714c6ccb295207ea7cd0f271c1bd1e"
           curl -sSfL "$DEPCHECK_URL" -o dependency-check.zip
+          echo "$DEPCHECK_SHA256  dependency-check.zip" | sha256sum -c -
           unzip -q dependency-check.zip
           chmod +x dependency-check/bin/dependency-check.sh
 
       - name: Install cosign
         run: |
-          # TODO: Obtain real SHA256 and uncomment verification below
           COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64"
+          COSIGN_SHA256="318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
           curl -sSfL "$COSIGN_URL" -o cosign
+          echo "$COSIGN_SHA256  cosign" | sha256sum -c -
           chmod +x cosign
           sudo mv cosign /usr/local/bin/
 

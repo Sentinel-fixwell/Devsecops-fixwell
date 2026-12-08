@@ -48,7 +48,9 @@ jobs:
       - name: Install Trivy
         run: |
           TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          TRIVY_SHA256="c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
           curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
+          echo "$TRIVY_SHA256  trivy.tar.gz" | sha256sum -c -
           tar -xzf trivy.tar.gz -C /usr/local/bin
 
       - name: Run Trivy FS
