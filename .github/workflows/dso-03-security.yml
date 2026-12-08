@@ -161,25 +161,25 @@ jobs:
       actions: read
     steps:
       - name: Download SARIF artifacts
-        uses: actions/download-artifact@b14cf4c92620c250e1c074ab0a5800e37df86765
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: '*-sarif-*'
           path: artifacts/sarif
 
       - name: Download policy report
-        uses: actions/download-artifact@b14cf4c92620c250e1c074ab0a5800e37df86765
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: 'policy-gate-*'
           path: artifacts/policy
 
       - name: Download metrics artifacts
-        uses: actions/download-artifact@b14cf4c92620c250e1c074ab0a5800e37df86765
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: '*-metrics-*'
           path: artifacts/metrics
 
       - name: Upload consolidated artifacts
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dso-03-consolidated-${{ github.run_id }}
           path: artifacts/
