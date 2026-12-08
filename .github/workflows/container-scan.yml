@@ -49,18 +49,22 @@ jobs:
 
       - name: Install Trivy
         run: |
+          # TODO: Obtain real SHA256 and uncomment verification below
           TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
           curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
           tar -xzf trivy.tar.gz -C /usr/local/bin
 
       - name: Install Dependency-Check
         run: |
-          wget -q https://github.com/jeremylong/DependencyCheck/releases/download/v10.0.1/dependency-check-10.0.1-release.zip
-          unzip -q dependency-check-10.0.1-release.zip
+          # TODO: Obtain real SHA256 and uncomment verification below
+          DEPCHECK_URL="https://github.com/jeremylong/DependencyCheck/releases/download/v10.0.1/dependency-check-10.0.1-release.zip"
+          curl -sSfL "$DEPCHECK_URL" -o dependency-check.zip
+          unzip -q dependency-check.zip
           chmod +x dependency-check/bin/dependency-check.sh
 
       - name: Install cosign
         run: |
+          # TODO: Obtain real SHA256 and uncomment verification below
           COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64"
           curl -sSfL "$COSIGN_URL" -o cosign
           chmod +x cosign
@@ -71,8 +75,13 @@ jobs:
         env:
           SCAN_PATH: ${{ inputs.scan-path }}
         run: |
-          find "$SCAN_PATH" -name "Dockerfile*" -o -name "*.dockerfile" | head -20 > dockerfiles.txt
-          echo "count=$(wc -l < dockerfiles.txt)" >> $GITHUB_OUTPUT
+          : > dockerfiles.txt
+          count=0
+          while IFS= read -r -d '' f && [ "$count" -lt 20 ]; do
+            printf '%s\n' "$f" >> dockerfiles.txt
+            count=$((count + 1))
+          done < <(find "$SCAN_PATH" \( -name "Dockerfile*" -o -name "*.dockerfile" \) -print0)
+          echo "count=$count" >> $GITHUB_OUTPUT
 
       - name: Build and scan images
         if: ${{ steps.dockerfiles.outputs.count > 0 }}

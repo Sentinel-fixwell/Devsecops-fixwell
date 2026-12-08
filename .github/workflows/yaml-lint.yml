@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
 
       - name: Install yamllint
-        run: pip install --quiet yamllint
+        run: pip install --quiet yamllint==1.35.1
 
       - name: Run yamllint
         env:

@@ -47,7 +47,7 @@ jobs:
 
       - name: Run markdownlint
         run: |
-          npx --yes markdownlint-cli --config .markdownlint.json --ignore docs/ '**/*.md' > markdownlint.txt 2>&1 || true
+          npx -y markdownlint-cli@0.44.0 --config .markdownlint.json --ignore docs/ '**/*.md' > markdownlint.txt 2>&1 || true
 
       - name: Convert to SARIF
         run: |

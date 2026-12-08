@@ -47,7 +47,8 @@ jobs:
 
       - name: Install license scanner
         run: |
-          pip install --quiet license-expression
+          # TODO: Pin exact version and add --require-hashes once checksum available
+          pip install --quiet license-expression==1.32.0
           # Using clearlydefined for license detection
           curl -sSfL https://github.com/clearlydefined/curated-data/releases/latest/download/license-data.json -o licenses.json || true
 

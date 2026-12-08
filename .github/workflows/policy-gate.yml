@@ -60,6 +60,7 @@ jobs:
 
       - name: Install OPA
         run: |
+          # TODO: Obtain real SHA256 and uncomment verification below
           OPA_URL="https://github.com/open-policy-agent/opa/releases/download/v0.67.0/opa_linux_amd64_static"
           curl -sSfL "$OPA_URL" -o opa
           chmod +x opa
@@ -157,6 +158,7 @@ jobs:
         run: |
           cat > eval_policy.py <<'EOF'
           import json, subprocess, sys, os
+          from urllib.parse import quote
           
           # Run OPA eval (one query at a time - opa eval accepts only one query arg)
           def opa_query(query):
@@ -182,9 +184,15 @@ jobs:
             out.write(f"annotations={json.dumps(annotations)}\n")
 
           # Output annotations for GitHub (go to stdout, not GITHUB_OUTPUT)
+          # URL-encode values to prevent workflow command injection
           for ann in annotations:
-            print(f"::{'error' if ann['annotation_level'] == 'failure' else 'warning' if ann['annotation_level'] == 'warning' else 'notice'} "
-                  f"file={ann['path']},line={ann['start_line']},endLine={ann['end_line']}::{ann['message']}")
+            level = ann['annotation_level']
+            cmd = 'error' if level == 'failure' else 'warning' if level == 'warning' else 'notice'
+            path = quote(str(ann['path']), safe='')
+            msg = quote(str(ann['message']), safe='')
+            start_line = quote(str(ann['start_line']), safe='')
+            end_line = quote(str(ann['end_line']), safe='')
+            print(f"::{cmd} file={path},line={start_line},endLine={end_line}::{msg}")
 
           # Exit based on enforcement level
           enforcement = os.environ["ENFORCEMENT_LEVEL"]

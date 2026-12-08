@@ -52,6 +52,7 @@ jobs:
 
       - name: Install Syft
         run: |
+          # TODO: Obtain real SHA256 and uncomment verification below
           SYFT_URL="https://github.com/anchore/syft/releases/download/v1.22.1/syft_1.22.1_linux_amd64.tar.gz"
           curl -sSfL "$SYFT_URL" -o syft.tar.gz
           tar -xzf syft.tar.gz -C /usr/local/bin

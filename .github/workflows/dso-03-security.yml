@@ -235,4 +235,4 @@ jobs:
           if [[ -n "${{ needs.consolidate-artifacts.result }}" && "${{ needs.consolidate-artifacts.result }}" != "success" && "${{ needs.consolidate-artifacts.result }}" != "skipped" ]]; then
             echo "::error::consolidate-artifacts failed: ${{ needs.consolidate-artifacts.result }}"; exit 1; fi
 
-          echo "::notice::✅ All scans and policy gates completed successfully"
+          echo "::notice::All scans and policy gates completed successfully"
