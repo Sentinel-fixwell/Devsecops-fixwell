@@ -251,7 +251,6 @@ jobs:
 | `production/*`, `prod/*` | `enforce-full` | HIGH + CRITICAL |
 | Other (default) | `enforce-full` | HIGH + CRITICAL |
 
-  (empty)
 ### Policy Gate Flow
 
 ```
