@@ -157,7 +157,7 @@ terraform init
 - Determines enforcement level based on branch context
 - Consolidates SARIF files and metrics from all scans
 - Runs policy gate after all scans complete
-- CI verified green (GitHub Actions run 47946683911)
+- CI verified green (GitHub Actions run 47959031002)
 - PR #4: https://github.com/enofei/Devsecops-fixwell/pull/4
 
 #### 3. Policy Gate with Graduated Enforcement
