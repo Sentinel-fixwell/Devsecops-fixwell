@@ -1,0 +1,238 @@
+name: DSO-03 Security Scans
+
+on:
+  push:
+    branches: [ main, dso-* ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 6 * * 1'  # Weekly scan
+
+permissions:
+  contents: read
+  security-events: write
+  id-token: write
+  packages: read
+
+jobs:
+  terraform-scan:
+    uses: ./.github/workflows/terraform-scan.yml
+    with:
+      sarif-category: "terraform"
+      scan-path: "."
+
+  iac-policy-scan:
+    uses: ./.github/workflows/iac-policy-scan.yml
+    with:
+      sarif-category: "iac-policy"
+      scan-path: "."
+
+  secrets-scan:
+    uses: ./.github/workflows/secrets-scan.yml
+    with:
+      sarif-category: "secrets"
+      scan-path: "."
+
+  sast-scan:
+    uses: ./.github/workflows/sast-scan.yml
+    with:
+      sarif-category: "sast"
+      scan-path: "."
+
+  container-scan:
+    uses: ./.github/workflows/container-scan.yml
+    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event.pull_request && contains(github.event.pull_request.changed_files, 'Dockerfile')) }}
+    with:
+      sarif-category: "container"
+      scan-path: "."
+
+  filesystem-scan:
+    uses: ./.github/workflows/filesystem-scan.yml
+    with:
+      sarif-category: "filesystem"
+      scan-path: "."
+
+  yaml-lint:
+    uses: ./.github/workflows/yaml-lint.yml
+    with:
+      sarif-category: "yaml-lint"
+      scan-path: "."
+
+  markdown-lint:
+    uses: ./.github/workflows/markdown-lint.yml
+    with:
+      sarif-category: "markdown-lint"
+      scan-path: "."
+
+  dependency-review:
+    uses: ./.github/workflows/dependency-review.yml
+    if: ${{ github.event_name == 'pull_request' }}
+    with:
+      sarif-category: "dependency-review"
+      scan-path: "."
+
+  license-scan:
+    uses: ./.github/workflows/license-scan.yml
+    with:
+      sarif-category: "license-scan"
+      scan-path: "."
+
+  sbom-generate:
+    uses: ./.github/workflows/sbom-generate.yml
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    with:
+      sarif-category: "sbom"
+      scan-path: "."
+
+  determine-enforcement:
+    name: Determine Enforcement Level
+    runs-on: ubuntu-24.04
+    outputs:
+      level: ${{ steps.set-level.outputs.level }}
+      branch: ${{ steps.set-level.outputs.branch }}
+    steps:
+      - name: Set enforcement level
+        id: set-level
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          REF="$REF"
+
+          # Development branches - warn only, never fail pipeline
+          if [[ "$REF" =~ ^(dso-|dev/|feature/|test/|chore/|chore\+security|bugfix/|audit/)$ ]]; then
+            echo "level=warn" >> $GITHUB_OUTPUT
+            echo "branch=$REF" >> $GITHUB_OUTPUT
+            echo "::notice::Enforcement level set to: warn (annotations only - dev branch)"
+          # Production branches - enforce-critical (block CRITICAL only)
+          elif [[ "$REF" =~ ^(main|release/|hotfix/|production/|prod/|prod-|env\.prod|uat|preprod)$ ]]; then
+            echo "level=enforce-critical" >> $GITHUB_OUTPUT
+            echo "branch=$REF" >> $GITHUB_OUTPUT
+            echo "::notice::Enforcement level set to: enforce-critical (blocked on CRITICAL only)"
+          # All other branches - enforce-full (block HIGH+CRITICAL)
+          else
+            echo "level=enforce-full" >> $GITHUB_OUTPUT
+            echo "branch=$REF" >> $GITHUB_OUTPUT
+            echo "::notice::Enforcement level set to: enforce-full (blocked on HIGH+CRITICAL)"
+          fi
+
+  policy-gate:
+    name: Policy Gate
+    uses: ./.github/workflows/policy-gate.yml
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - determine-enforcement
+    if: always()
+    with:
+      # scan-results omitted: policy-gate auto-discovers SARIF artifacts via find
+      policy-bundle: ".github/policies"
+      enforcement-level: ${{ needs.determine-enforcement.outputs.level }}
+      branch-context: ${{ needs.determine-enforcement.outputs.branch }}
+      pr-number: ${{ github.event.pull_request.number || '' }}
+      fail-on-violation: true
+
+  consolidate-artifacts:
+    name: Consolidate Artifacts
+    runs-on: ubuntu-24.04
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - policy-gate
+      - determine-enforcement
+    if: always()
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Download SARIF artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: '*-sarif-*'
+          path: artifacts/sarif
+
+      - name: Download policy report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: 'policy-gate-*'
+          path: artifacts/policy
+
+      - name: Download metrics artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: '*-metrics-*'
+          path: artifacts/metrics
+
+      - name: Upload consolidated artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dso-03-consolidated-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 30
+
+  all-scans-passed:
+    name: All Scans Passed
+    runs-on: ubuntu-24.04
+    needs:
+      - terraform-scan
+      - iac-policy-scan
+      - secrets-scan
+      - sast-scan
+      - container-scan
+      - filesystem-scan
+      - yaml-lint
+      - markdown-lint
+      - license-scan
+      - sbom-generate
+      - policy-gate
+      - consolidate-artifacts
+    if: always()
+    permissions:
+      contents: read
+    steps:
+      - name: Check all jobs passed or were skipped
+        run: |
+          # Accept success, skipped (if: condition not met), or empty (job never ran)
+          if [[ -n "${{ needs.terraform-scan.result }}" && "${{ needs.terraform-scan.result }}" != "success" && "${{ needs.terraform-scan.result }}" != "skipped" ]]; then
+            echo "::error::terraform-scan failed: ${{ needs.terraform-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.iac-policy-scan.result }}" && "${{ needs.iac-policy-scan.result }}" != "success" && "${{ needs.iac-policy-scan.result }}" != "skipped" ]]; then
+            echo "::error::iac-policy-scan failed: ${{ needs.iac-policy-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.secrets-scan.result }}" && "${{ needs.secrets-scan.result }}" != "success" && "${{ needs.secrets-scan.result }}" != "skipped" ]]; then
+            echo "::error::secrets-scan failed: ${{ needs.secrets-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.sast-scan.result }}" && "${{ needs.sast-scan.result }}" != "success" && "${{ needs.sast-scan.result }}" != "skipped" ]]; then
+            echo "::error::sast-scan failed: ${{ needs.sast-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.container-scan.result }}" && "${{ needs.container-scan.result }}" != "success" && "${{ needs.container-scan.result }}" != "skipped" ]]; then
+            echo "::error::container-scan failed: ${{ needs.container-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.filesystem-scan.result }}" && "${{ needs.filesystem-scan.result }}" != "success" && "${{ needs.filesystem-scan.result }}" != "skipped" ]]; then
+            echo "::error::filesystem-scan failed: ${{ needs.filesystem-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.yaml-lint.result }}" && "${{ needs.yaml-lint.result }}" != "success" && "${{ needs.yaml-lint.result }}" != "skipped" ]]; then
+            echo "::error::yaml-lint failed: ${{ needs.yaml-lint.result }}"; exit 1; fi
+          if [[ -n "${{ needs.markdown-lint.result }}" && "${{ needs.markdown-lint.result }}" != "success" && "${{ needs.markdown-lint.result }}" != "skipped" ]]; then
+            echo "::error::markdown-lint failed: ${{ needs.markdown-lint.result }}"; exit 1; fi
+          if [[ -n "${{ needs.dependency-review.result }}" && "${{ needs.dependency-review.result }}" != "success" && "${{ needs.dependency-review.result }}" != "skipped" ]]; then
+            echo "::error::dependency-review failed: ${{ needs.dependency-review.result }}"; exit 1; fi
+          if [[ -n "${{ needs.license-scan.result }}" && "${{ needs.license-scan.result }}" != "success" && "${{ needs.license-scan.result }}" != "skipped" ]]; then
+            echo "::error::license-scan failed: ${{ needs.license-scan.result }}"; exit 1; fi
+          if [[ -n "${{ needs.sbom-generate.result }}" && "${{ needs.sbom-generate.result }}" != "success" && "${{ needs.sbom-generate.result }}" != "skipped" ]]; then
+            echo "::error::sbom-generate failed: ${{ needs.sbom-generate.result }}"; exit 1; fi
+          if [[ -n "${{ needs.policy-gate.result }}" && "${{ needs.policy-gate.result }}" != "success" && "${{ needs.policy-gate.result }}" != "skipped" ]]; then
+            echo "::error::policy-gate failed: ${{ needs.policy-gate.result }}"; exit 1; fi
+          if [[ -n "${{ needs.consolidate-artifacts.result }}" && "${{ needs.consolidate-artifacts.result }}" != "success" && "${{ needs.consolidate-artifacts.result }}" != "skipped" ]]; then
+            echo "::error::consolidate-artifacts failed: ${{ needs.consolidate-artifacts.result }}"; exit 1; fi
+
+          echo "::notice::All scans and policy gates completed successfully"

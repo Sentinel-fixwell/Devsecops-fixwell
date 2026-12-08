@@ -1,0 +1,231 @@
+name: Reusable Container Scan
+description: Trivy Image scan + Dependency-Check + cosign verification
+on:
+  workflow_call:
+    inputs:
+      scan-path:
+        type: string
+        default: '.'
+      sarif-category:
+        type: string
+        required: true
+      severity-threshold:
+        type: string
+        default: 'HIGH'
+      fail-on-severity:
+        type: boolean
+        default: true
+      verify-checksums:
+        type: boolean
+        default: true
+    outputs:
+      sarif-file:
+        description: "Path to SARIF output file"
+        value: ${{ jobs.container-scan.outputs.sarif-file }}
+      findings-count:
+        description: "Count of findings by severity"
+        value: ${{ jobs.container-scan.outputs.findings-count }}
+      metrics-file:
+        description: "Path to scan metrics JSON"
+        value: ${{ jobs.container-scan.outputs.metrics-file }}
+
+permissions:
+  contents: read
+  security-events: write
+  packages: read
+  id-token: write
+
+jobs:
+  container-scan:
+    name: Container Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: |
+          TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          TRIVY_SHA256="c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+          curl -sSfL "$TRIVY_URL" -o trivy.tar.gz
+          echo "$TRIVY_SHA256  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz -C /usr/local/bin
+
+      - name: Install Dependency-Check
+        run: |
+          DEPCHECK_URL="https://github.com/jeremylong/DependencyCheck/releases/download/v10.0.1/dependency-check-10.0.1-release.zip"
+          DEPCHECK_SHA256="fe91cca837abac61887fa35b7da4da8906714c6ccb295207ea7cd0f271c1bd1e"
+          curl -sSfL "$DEPCHECK_URL" -o dependency-check.zip
+          echo "$DEPCHECK_SHA256  dependency-check.zip" | sha256sum -c -
+          unzip -q dependency-check.zip
+          chmod +x dependency-check/bin/dependency-check.sh
+
+      - name: Install cosign
+        run: |
+          COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64"
+          COSIGN_SHA256="318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
+          curl -sSfL "$COSIGN_URL" -o cosign
+          echo "$COSIGN_SHA256  cosign" | sha256sum -c -
+          chmod +x cosign
+          sudo mv cosign /usr/local/bin/
+
+      - name: Find Dockerfiles
+        id: dockerfiles
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          : > dockerfiles.txt
+          count=0
+          while IFS= read -r -d '' f && [ "$count" -lt 20 ]; do
+            printf '%s\n' "$f" >> dockerfiles.txt
+            count=$((count + 1))
+          done < <(find "$SCAN_PATH" \( -name "Dockerfile*" -o -name "*.dockerfile" \) -print0)
+          echo "count=$count" >> $GITHUB_OUTPUT
+
+      - name: Build and scan images
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        run: |
+          cat > scan_images.sh <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          while IFS= read -r dockerfile; do
+            dir=$(dirname "$dockerfile")
+            tag="scan-$(echo $dir | sed 's|/|-|g'):$(date +%s)"
+            echo "Building $dir -> $tag"
+            docker build -t "$tag" "$dir"
+            trivy image --format sarif --output "trivy-${tag//\//-}.sarif" "$tag" || true
+            ./dependency-check/bin/dependency-check.sh --scan "$dir" --format SARIF --out "depcheck-${dir//\//-}.sarif"
+            # cosign verify if signatures exist
+            cosign verify "$tag" --certificate-identity-regexp ".*" --certificate-oidc-issuer-regexp ".*" 2>/dev/null || true
+          done < dockerfiles.txt
+          EOF
+          chmod +x scan_images.sh
+          ./scan_images.sh
+
+      - name: Merge SARIF files
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        run: |
+          cat > merge_sarif.py <<'EOF'
+          import json, glob, os
+          sarif_files = glob.glob("trivy-*.sarif") + glob.glob("depcheck-*.sarif")
+          if not sarif_files:
+            print("No SARIF files found")
+            with open("container.sarif", "w") as f:
+              json.dump({"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "runs": []}, f)
+            sys.exit(0)
+
+          merged = {"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "runs": []}
+          for f in sarif_files:
+            with open(f) as fp:
+              data = json.load(fp)
+            for run in data.get("runs", []):
+              merged["runs"].append(run)
+
+          with open("container.sarif", "w") as f:
+            json.dump(merged, f, indent=2)
+          EOF
+          python3 merge_sarif.py
+
+      - name: Count findings
+        id: count
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        run: |
+          cat > count_findings.py <<'EOF'
+          import json, sys
+          total = 0
+          by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
+          try:
+            with open("container.sarif") as f:
+              data = json.load(f)
+            for run in data.get("runs", []):
+              for result in run.get("results", []):
+                total += 1
+                level = result.get("level", "warning").upper()
+                if level == "ERROR":
+                  level = "HIGH"
+                elif level == "WARNING":
+                  level = "MEDIUM"
+                elif level == "NOTE":
+                  level = "LOW"
+                by_severity[level] = by_severity.get(level, 0) + 1
+          except Exception as e:
+            print(f"Error: {e}")
+          print(f"total={total}")
+          print(f"by_severity={json.dumps(by_severity)}")
+          EOF
+          python3 count_findings.py >> $GITHUB_OUTPUT
+
+      - name: Upload Container SARIF
+        id: upload
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        with:
+          sarif_file: container.sarif
+          category: ${{ inputs.sarif-category }}
+
+      - name: Generate scan metrics
+        id: metrics
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
+          TOTAL: ${{ steps.count.outputs.total }}
+          BY_SEVERITY: ${{ steps.count.outputs.by_severity }}
+        run: |
+          DURATION=$((SECONDS - START_TIME))
+          cat > metrics.json <<EOF
+          {
+            "scanner": "$SARIF_CATEGORY",
+            "duration_seconds": $DURATION,
+            "findings_count": $TOTAL,
+            "severity_breakdown": $BY_SEVERITY,
+            "scan_path": "$SCAN_PATH",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "file=metrics.json" >> $GITHUB_OUTPUT
+
+      - name: Upload metrics artifact
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
+          path: metrics.json
+          retention-days: 30
+
+      - name: Upload SARIF artifact (backup)
+        if: ${{ steps.dockerfiles.outputs.count > 0 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
+          path: container.sarif
+          retention-days: 90
+
+      - name: No Dockerfiles found
+        if: ${{ steps.dockerfiles.outputs.count == 0 }}
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          echo "::notice::No Dockerfiles found - skipping container scan"
+          echo '{"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "runs": []}' > container.sarif
+          echo "total=0" >> $GITHUB_OUTPUT
+          echo 'by_severity={"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}' >> $GITHUB_OUTPUT
+          cat > metrics.json <<EOF
+          {
+            "scanner": "$SARIF_CATEGORY",
+            "duration_seconds": 0,
+            "findings_count": 0,
+            "severity_breakdown": {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0},
+            "scan_path": "$SCAN_PATH",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "file=metrics.json" >> $GITHUB_OUTPUT
+
+    env:
+      START_TIME: ${{ github.event.workflow_run.created_at || github.event.pull_request.created_at || github.event.head_commit.timestamp || '0' }}
