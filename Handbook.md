@@ -3,10 +3,10 @@
 [![Build Status]][action-badge] [![License: MIT]][license-badge] [![Docs](https://img.shields.io/badge/docs-available-green)](docs)
 
 ## Purpose
-This repository contains the infrastructure-as-code, CI/CD pipelines, and documentation that enforce the DevSecOps standards for the Fixwell project. It is the home of **DSO-01** (GitHub organization repo rules), **DSO-02** (OIDC AWS Authentication), and related tickets.
+This repository contains the infrastructure-as-code, CI/CD pipelines, and documentation that enforce the DevSecOps standards for the Fixwell project. It is the single source of truth for **DSO-01** (GitHub organization repo rules), **DSO-02** (OIDC AWS Authentication), **DSO-03** (Reusable Security Workflows), **DSO-04** (Terraform Pipeline), and all future DevSecOps tickets.
 
 ## Scope
-- **In-scope:** DSO-01, DSO-02, DSO-03, DSO-04, related Terraform modules, GitHub Actions, security scanning tools.
+- **In-scope:** DSO-01, DSO-02, DSO-03, DSO-04, related Terraform modules, GitHub Actions, security scanning tools, AWS infrastructure.
 - **Out-of-scope:** Application code (APP track), end-user UI, marketing assets.
 
 ## Architecture Diagram
@@ -81,17 +81,43 @@ terraform init
 
 ---
 
+## DSO-01: GitHub Org Repo Rules & CODEOWNERS
+
+**Objective:** Establish repository governance standards for the Fixwell project.
+
+### DSO-01 Components
+- **Branch Protection:** Required reviews (≥ 1), required status checks, no force-pushes, no deletions
+- **CODEOWNERS:** Maps `@enofei` as code owner for all paths
+- **PR Template:** Enforces CI checklist, signed commits, ticket references
+- **Workflows:** Four SHA-pinned security scanning workflows
+
+### DSO-01 Files
+- `.github/CODEOWNERS` – Code ownership mapping
+- `.github/pull_request_template.md` – PR checklist and standards
+- `.github/workflows/dso-01.yml` – Terraform lint/plan + Gitleaks
+- `.github/workflows/self-scan.yml` – Trivy FS + Yamllint + Markdownlint + TruffleHog
+- `.github/workflows/dependency-check.yml` – Checkov + Dependency-Check + Trivy Image
+- `.github/workflows/code-scan.yml` – Semgrep + CodeQL
+
+### DSO-01 Acceptance Criteria
+- `main` branch protected with required reviews and status checks
+- `CODEOWNERS` correctly maps `@enofei` as code owner
+- PR template enforces CI workflows and signed commits
+- All changes pass CI pipeline on `dso-01-clean` branch
+
+---
+
 ## DSO-02: OIDC AWS Authentication
 
 **Objective:** Replace static AWS credentials with GitHub Actions OIDC federation.
 
-### Components
+### DSO-02 Components
 - **OIDC Provider:** `token.actions.githubusercontent.com` (ARN: `arn:aws:iam::610287663715:oidc-provider/token.actions.githubusercontent.com`)
 - **IAM Role:** `GitHubActions-DevsecopsFixwell`
 - **Trust Policy:** Immutable subject format (`repo:195695112@1482602789:ref:refs/heads/main`)
 - **Permissions Policy:** Least-privilege scoped to S3 bucket (`sentinel-fixwell-dso-02`) and CloudFormation stacks (`DSO-02-Stack`)
 
-### Files
+### DSO-02 Files
 - `aws/trust-policy.json` – Trust relationship with OIDC provider
 - `aws/permissions-policy.json` – Least-privilege permissions
 - `iam_role.tf`, `aws_iam_policy.tf`, `aws_iam_role_policy_attachment.tf` – Terraform IaC
@@ -99,7 +125,38 @@ terraform init
 
 ---
 
-## Security Scans
+## DSO-03: Reusable Security Workflows (Planned)
+
+**Objective:** Create reusable GitHub Actions workflows that enforce DevSecOps standards across all Fixwell repositories.
+
+### DSO-03 Scope
+- Reusable workflow templates for security scanning
+- Standardized scanner configurations (Checkov, Semgrep, Trivy, etc.)
+- Shared SARIF upload and artifact retention policies
+- Centralized SHA-pinning management
+
+### DSO-03 Dependencies
+- Requires DSO-01 (workflow structure) and DSO-02 (OIDC for AWS scans)
+
+---
+
+## DSO-04: Terraform Pipeline (Planned)
+
+**Objective:** Implement end-to-end Terraform CI/CD pipeline with policy gates.
+
+### DSO-04 Scope
+- Terraform plan/apply workflow with OIDC authentication
+- Policy-as-code gates (Checkov, OPA)
+- Drift detection and remediation
+- State file locking and encryption
+- Multi-environment deployment (dev/staging/prod)
+
+### DSO-04 Dependencies
+- Requires DSO-02 (OIDC role for AWS access)
+
+---
+
+## Security Scans Reference
 
 | Scan Type | Tool | Version | SHA-Pinned | Purpose |
 |-----------|------|---------|------------|---------|
@@ -113,6 +170,7 @@ terraform init
 | Git History | TruffleHog | 3.67.0 | – | Secrets in commit history |
 | Cloud CIS | Prowler (optional) | – | – | AWS CIS benchmark audit |
 
+---
 
 ## Break-It Test (30 min)
 A teammate is given 30 minutes to try to bypass a security control (e.g., attempt IDOR, inject a malicious payload). Findings are logged in the PR.
