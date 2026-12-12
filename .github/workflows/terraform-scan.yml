@@ -1,0 +1,206 @@
+name: Reusable Terraform Scan
+description: Terraform fmt, validate, plan + Gitleaks secrets scan
+on:
+  workflow_call:
+    inputs:
+      scan-path:
+        type: string
+        default: '.'
+      sarif-category:
+        type: string
+        required: true
+      severity-threshold:
+        type: string
+        default: 'HIGH'
+      fail-on-severity:
+        type: boolean
+        default: true
+      verify-checksums:
+        type: boolean
+        default: true
+    outputs:
+      sarif-file:
+        description: "Path to SARIF output file"
+        value: ${{ jobs.terraform-scan.outputs.sarif-file }}
+      findings-count:
+        description: "Count of findings by severity"
+        value: ${{ jobs.terraform-scan.outputs.findings-count }}
+      metrics-file:
+        description: "Path to scan metrics JSON"
+        value: ${{ jobs.terraform-scan.outputs.metrics-file }}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  terraform-scan:
+    name: Terraform Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sarif-file: ${{ steps.upload.outputs.sarif-file }}
+      findings-count: ${{ steps.count.outputs.total }}
+      metrics-file: ${{ steps.metrics.outputs.file }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.9.0
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+
+      - name: Terraform fmt check
+        id: fmt
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          cd "$SCAN_PATH"
+          if ls *.tf 1>/dev/null 2>&1; then
+            terraform fmt -check -recursive -diff
+          else
+            echo "::notice::No .tf files found - skipping Terraform fmt"
+          fi
+
+      - name: Terraform init
+        id: init
+        if: always()
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          cd "$SCAN_PATH"
+          if ls *.tf 1>/dev/null 2>&1; then
+            terraform init -input=false -backend=false
+          else
+            echo "::notice::No .tf files found - skipping Terraform init"
+          fi
+
+      - name: Terraform validate
+        id: validate
+        if: always()
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          cd "$SCAN_PATH"
+          if ls *.tf 1>/dev/null 2>&1; then
+            terraform validate
+          else
+            echo "::notice::No .tf files found - skipping Terraform validate"
+          fi
+
+      - name: Terraform plan
+        id: plan
+        if: always()
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          cd "$SCAN_PATH"
+          if ls *.tf 1>/dev/null 2>&1; then
+            if [ -n "${AWS_ACCESS_KEY_ID:-}" ] || [ -n "${AWS_ROLE_ARN:-}" ]; then
+              terraform plan -input=false -out=tfplan -no-color
+              terraform show -json tfplan > tfplan.json
+            else
+              echo "::notice::No AWS credentials - skipping Terraform plan"
+            fi
+          else
+            echo "::notice::No .tf files found - skipping Terraform plan"
+          fi
+
+      - name: Install Gitleaks
+        run: |
+          GITLEAKS_URL="https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          curl -sSfL "$GITLEAKS_URL" -o gitleaks.tar.gz
+          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p $HOME/.local/bin
+          tar -xzf gitleaks.tar.gz -C $HOME/.local/bin
+          chmod +x $HOME/.local/bin/gitleaks
+
+      - name: Run Gitleaks
+        id: gitleaks
+        env:
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          $HOME/.local/bin/gitleaks detect \
+            --source="$SCAN_PATH" \
+            --redact \
+            --report-format=sarif \
+            --report-path=gitleaks.sarif \
+            --exit-code 0
+
+      - name: Count findings
+        id: count
+        run: |
+          cat > count_findings.py <<'EOF'
+          import json, sys
+          total = 0
+          by_severity = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
+          for sarif_file in ["gitleaks.sarif"]:
+            try:
+              with open(sarif_file) as f:
+                data = json.load(f)
+              for run in data.get("runs", []):
+                for result in run.get("results", []):
+                  total += 1
+                  level = result.get("level", "warning").upper()
+                  if level == "ERROR":
+                    level = "HIGH"
+                  elif level == "WARNING":
+                    level = "MEDIUM"
+                  elif level == "NOTE":
+                    level = "LOW"
+                  by_severity[level] = by_severity.get(level, 0) + 1
+            except Exception as e:
+              print(f"Error processing {sarif_file}: {e}")
+          print(f"total={total}")
+          print(f"by_severity={json.dumps(by_severity)}")
+          EOF
+          python3 count_findings.py >> $GITHUB_OUTPUT
+
+      - name: Upload Gitleaks SARIF
+        id: upload
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        with:
+          sarif_file: gitleaks.sarif
+          category: ${{ inputs.sarif-category }}
+
+      - name: Generate scan metrics
+        id: metrics
+        env:
+          SARIF_CATEGORY: ${{ inputs.sarif-category }}
+          SCAN_PATH: ${{ inputs.scan-path }}
+        run: |
+          DURATION=$((SECONDS - START_TIME))
+          cat > metrics.json <<EOF
+          {
+            "scanner": "$SARIF_CATEGORY",
+            "duration_seconds": $DURATION,
+            "findings_count": ${{ steps.count.outputs.total }},
+            "severity_breakdown": ${{ steps.count.outputs.by_severity }},
+            "scan_path": "$SCAN_PATH",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          echo "file=metrics.json" >> $GITHUB_OUTPUT
+
+      - name: Upload metrics artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.sarif-category }}-metrics-${{ github.run_id }}
+          path: metrics.json
+          retention-days: 30
+
+      - name: Upload SARIF artifact (backup)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.sarif-category }}-sarif-${{ github.run_id }}
+          path: gitleaks.sarif
+          retention-days: 90
+
+    env:
+      START_TIME: ${{ github.event.workflow_run.created_at || github.event.pull_request.created_at || github.event.head_commit.timestamp || '0' }}

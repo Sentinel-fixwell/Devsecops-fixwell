@@ -1,0 +1,10 @@
+{
+  "critical_vulnerabilities": [
+    "CVE-2021-44228"
+  ],
+  "high_vulnerabilities": [
+    "CVE-2022-22817",
+    "CVE-2023-22637",
+    "CVE-2023-36539"
+  ]
+}

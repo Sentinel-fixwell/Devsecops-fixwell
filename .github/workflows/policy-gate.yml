@@ -1,0 +1,228 @@
+name: Reusable Policy Gate
+description: OPA/Rego policy evaluation gate with graduated enforcement
+on:
+  workflow_call:
+    inputs:
+      scan-results:
+        type: string
+        description: "JSON array of SARIF file paths (optional - auto-discovered if omitted)"
+        required: false
+        default: ''
+      policy-bundle:
+        type: string
+        description: "Path to OPA policy bundle directory"
+        default: ".github/policies"
+      enforcement-level:
+        type: string
+        description: "Enforcement level: warn, enforce-critical, enforce-full"
+        required: true
+      branch-context:
+        type: string
+        description: "Target branch for context-aware policies"
+        required: true
+      pr-number:
+        type: string
+        description: "PR number for annotations"
+        required: false
+        default: ''
+      fail-on-violation:
+        type: boolean
+        default: true
+      output-format:
+        type: string
+        default: "json"
+    outputs:
+      violations:
+        description: "JSON array of policy violations"
+        value: ${{ jobs.policy-gate.outputs.violations }}
+      enforcement-result:
+        description: "pass, warn, or fail"
+        value: ${{ jobs.policy-gate.outputs.enforcement-result }}
+      annotations:
+        description: "GitHub annotations for PR"
+        value: ${{ jobs.policy-gate.outputs.annotations }}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  policy-gate:
+    name: Policy Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install OPA
+        run: |
+          OPA_URL="https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
+          OPA_SHA256="5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
+          curl -sSfL "$OPA_URL" -o opa
+          echo "$OPA_SHA256  opa" | sha256sum -c -
+          chmod +x opa
+          sudo mv opa /usr/local/bin/
+
+      - name: Download scan artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: '*-sarif-*'
+          path: sarif-artifacts
+
+      - name: Collect SARIF files
+        id: collect
+        env:
+          SCAN_RESULTS: ${{ inputs.scan-results }}
+        run: |
+          SCAN_RESULTS="$SCAN_RESULTS"
+          if [ "$SCAN_RESULTS" != "" ] && [ "$SCAN_RESULTS" != "[]" ]; then
+            echo "$SCAN_RESULTS" | jq -r '.[]' > sarif_files.txt
+          else
+            find sarif-artifacts -name "*.sarif" > sarif_files.txt
+          fi
+          cat sarif_files.txt
+
+      - name: Prepare policy input
+        id: prepare
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          BRANCH_CONTEXT: ${{ inputs.branch-context }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          ENFORCEMENT_LEVEL: ${{ inputs.enforcement-level }}
+          POLICY_BUNDLE: ${{ inputs.policy-bundle }}
+          FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
+        run: |
+          cat > prepare_input.py <<'EOF'
+          import json, os, sys, subprocess
+
+          # Load all SARIF files
+          scans = []
+          with open("sarif_files.txt") as f:
+            for line in f:
+              path = line.strip()
+              if os.path.exists(path):
+                with open(path) as fp:
+                  scans.append(json.load(fp))
+
+          # Get GitHub context from environment
+          github_context = {
+            "repository": os.environ["GITHUB_REPOSITORY"],
+            "ref": os.environ["GITHUB_REF"],
+            "sha": os.environ["GITHUB_SHA"],
+            "event_name": os.environ["GITHUB_EVENT_NAME"],
+            "actor": os.environ["GITHUB_ACTOR"],
+            "branch": os.environ["BRANCH_CONTEXT"],
+            "pr_number": os.environ["PR_NUMBER"],
+            "enforcement_level": os.environ["ENFORCEMENT_LEVEL"]
+          }
+
+          # Get commit info if PR
+          commits = []
+          pr_number = os.environ["PR_NUMBER"]
+          if pr_number != "":
+            try:
+              result = subprocess.run(
+                ["gh", "api", f"/repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{pr_number}/commits"],
+                capture_output=True, text=True, check=True
+              )
+              commits = json.loads(result.stdout)
+            except:
+              pass
+
+          input_data = {
+            "scans": scans,
+            "github": github_context,
+            "commits": commits,
+            "enforcement_level": os.environ["ENFORCEMENT_LEVEL"],
+            "branch": os.environ["BRANCH_CONTEXT"]
+          }
+
+          with open("policy_input.json", "w") as f:
+            json.dump(input_data, f, indent=2)
+          EOF
+          python3 prepare_input.py
+
+      - name: Evaluate policies with OPA
+        id: eval
+        env:
+          POLICY_BUNDLE: ${{ inputs.policy-bundle }}
+          ENFORCEMENT_LEVEL: ${{ inputs.enforcement-level }}
+          FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
+        run: |
+          cat > eval_policy.py <<'EOF'
+          import json, subprocess, sys, os
+          from urllib.parse import quote
+
+          # Run OPA eval (one query at a time - opa eval accepts only one query arg)
+          def opa_query(query):
+            r = subprocess.run([
+              "opa", "eval",
+              "-i", "policy_input.json",
+              "-d", os.environ["POLICY_BUNDLE"],
+              query,
+              "--format", "json"
+            ], capture_output=True, text=True)
+            if r.returncode != 0:
+              return None
+            return json.loads(r.stdout)["result"][0]["expressions"][0]["value"]
+
+          violations = opa_query("data.policy.violations") or []
+          result_val = opa_query("data.policy.result") or "pass"
+          annotations = opa_query("data.policy.annotations") or []
+
+          # Write structured outputs to GITHUB_OUTPUT (key=value only)
+          # Sanitize result_val to prevent GITHUB_OUTPUT injection via newlines
+          safe_result = str(result_val).replace("\n", "").replace("\r", "")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            out.write(f"violations={json.dumps(violations)}\n")
+            out.write(f"result={safe_result}\n")
+            out.write(f"annotations={json.dumps(annotations)}\n")
+
+          # Output annotations for GitHub (go to stdout, not GITHUB_OUTPUT)
+          # URL-encode values to prevent workflow command injection
+          for ann in annotations:
+            level = ann['annotation_level']
+            cmd = 'error' if level == 'failure' else 'warning' if level == 'warning' else 'notice'
+            path = quote(str(ann['path']), safe='')
+            msg = quote(str(ann['message']), safe='')
+            start_line = quote(str(ann['start_line']), safe='')
+            end_line = quote(str(ann['end_line']), safe='')
+            print(f"::{cmd} file={path},line={start_line},endLine={end_line}::{msg}")
+
+          # Exit based on enforcement level
+          enforcement = os.environ["ENFORCEMENT_LEVEL"]
+          fail_on_violation = os.environ["FAIL_ON_VIOLATION"] == "true"
+
+          has_failures = any(a["annotation_level"] == "failure" for a in annotations)
+
+          if fail_on_violation and has_failures and enforcement != "warn":
+            print("::error::Policy violations found - failing pipeline")
+            sys.exit(1)
+          elif has_failures and enforcement == "warn":
+            print("::warning::Policy violations found (warn mode - not failing)")
+            sys.exit(0)
+          else:
+            print("::notice::Policy evaluation passed")
+            sys.exit(0)
+          EOF
+          python3 eval_policy.py
+
+      - name: Upload policy evaluation report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: policy-gate-report-${{ github.run_id }}
+          path: |
+            policy_input.json
+            sarif_files.txt
+          retention-days: 30
+
+    env:
+      START_TIME: ${{ github.event.workflow_run.created_at || github.event.pull_request.created_at || github.event.head_commit.timestamp || '0' }}

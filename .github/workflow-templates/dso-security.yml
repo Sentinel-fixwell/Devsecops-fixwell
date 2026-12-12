@@ -1,0 +1,32 @@
+# DSO Security Scans - Cross-Repo Template
+# Copy to .github/workflows/dso-security.yml in any Fixwell repository
+# References reusable workflows from Sentinel-fixwell/Devsecops-fixwell
+
+name: DSO Security Scans
+
+on:
+  push:
+    branches: [ main, release/*, hotfix/* ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 6 * * 1'  # Weekly scan
+
+# Minimal permissions - OIDC for AWS, SARIF upload
+permissions:
+  contents: read
+  security-events: write
+  id-token: write
+  packages: read
+
+jobs:
+  # Single job that calls the master caller workflow
+  # This allows one-line adoption in any Fixwell repo
+  dso-security:
+    name: DSO Security Scans
+    uses: Sentinel-fixwell/Devsecops-fixwell/.github/workflows/dso-03-security.yml@main
+    secrets:
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    with:
+      # Optional: override enforcement for this repo
+      # ALLOW_HIGH: false  # Set true to allow HIGH findings on main

@@ -1,0 +1,14 @@
+{
+  "approved_base_images": [
+    "amazon/aws-lambda-provided:al2",
+    "amazon/aws-lambda-provided:al2023",
+    "public.ecr.aws/amazonlinux/amazonlinux:2",
+    "public.ecr.aws/amazonlinux/amazonlinux:2023",
+    "node:20-bullseye-slim",
+    "node:18-bullseye-slim",
+    "python:3.11-slim",
+    "python:3.10-slim",
+    "ubuntu:22.04",
+    "debian:bullseye-slim"
+  ]
+}

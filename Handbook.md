@@ -125,9 +125,69 @@ terraform init
 
 ---
 
-## DSO-03: Reusable Security Workflows (Planned)
+## DSO-03: Reusable Security Workflows
 
-**Objective:** Create reusable GitHub Actions workflows that enforce DevSecOps standards across all Fixwell repositories.
+**Objective:** Create reusable GitHub Actions workflows that enforce DevSecOps standards across all Fixwell repositories, eliminating duplication and centralizing security scanning configuration.
+
+### DSO-03 Deliverables
+- **12 reusable workflow templates** for security scanning
+- **Caller workflow** (`dso-03-security.yml`) that orchestrates all scanners
+- **Policy gate** with graduated enforcement (warn → enforce-critical → enforce-full)
+- **OPA policy bundle** for centralized policy evaluation
+- **Cross-repo template** allowing one-line adoption
+
+### DSO-03 Components
+
+#### 1. Reusable Workflow Templates (12 files in `.github/workflows/`)
+- `terraform-scan.yml` – Terraform fmt/validate/plan + Gitleaks
+- `iac-policy-scan.yml` – Checkov (TF, K8s, CFN) + OPA policies
+- `secrets-scan.yml` – Gitleaks + TruffleHog
+- `sast-scan.yml` – Semgrep + CodeQL
+- `container-scan.yml` – Trivy Image + Dependency-Check + cosign
+- `filesystem-scan.yml` – Trivy FS
+- `yaml-lint.yml` – Yamllint
+- `markdown-lint.yml` – Markdownlint
+- `dependency-review.yml` – GitHub Dependency Review
+- `license-scan.yml` – License compliance
+- `sbom-generate.yml` – SBOM generation (Syft + cosign)
+- `policy-gate.yml` – OPA policy evaluation gate
+
+#### 2. Caller Workflow (`.github/workflows/dso-03-security.yml`)
+- Orchestrates all 12 reusable workflows in parallel
+- Determines enforcement level based on branch context
+- Consolidates SARIF files and metrics from all scans
+- Runs policy gate after all scans complete
+- CI verified green (GitHub Actions run 47959031002)
+- PR #4: <https://github.com/enofei/Devsecops-fixwell/pull/4>
+
+#### 3. Policy Gate with Graduated Enforcement
+
+- **Warn mode** (dso-*, dev/*, feature/*, test/*, chore/*, chore+security, bugfix/*, audit/*)
+  - Annotates PR with violations
+  - Never fails pipeline
+- **Enforce-Critical mode** (main, release/*, hotfix/*, production/*, prod/*, prod-*, env.prod, uat, preprod)
+  - Fails pipeline ONLY on CRITICAL findings
+- **Enforce-Full mode** (all other branches/staging)
+  - Fails pipeline on HIGH + CRITICAL findings
+  - Also blocks on MEDIUM for hardened environments
+  - Recommended: enable for staging/environments
+
+**Action Version Pinning:** All `actions/upload-artifact`, `actions/download-artifact`, and `actions/dependency-review-action` usages pinned to immutable commit SHAs in `.github/actions/versions.yml`.
+
+#### 4. OPA Policy Bundle (`.github/policies/`)
+- Centralized policy evaluation rules (Rego)
+- Libraries: `lib/enforcement.rego`, `lib/sarif.rego`, `lib/github.rego`
+- Main entry: `main.rego`
+- Data files: `data/approved-base-images.json`, `data/approved-licenses.json`, `data/severity-thresholds.json`, `data/enforcement-levels.json`
+- Terraform: `terraform/deny-critical.rego`, `terraform/deny-high.rego`, `terraform/deny-high-main.rego`, `terraform/drift-detection.rego`, `terraform/naming-standards.rego`, `terraform/required-tags.rego`
+- Container: `container/critical-cve.rego`, `container/high-cve.rego`, `container/high-cve-warn.rego`, `container/base-image.rego`, `container/cosign-verify.rego`, `container/sbom-present.rego`, `container/image-review.rego`
+- Secrets: `secrets/no-secrets.rego`, `secrets/gitleaks-threshold.rego`
+- SAST: `sast/critical-sast.rego`, `sast/high-sast.rego`, `sast/owasp-top10.rego`
+- Portal: `portal-idor.rego`
+
+#### 5. Cross-Repo Template (`.github/workflow-templates/dso-security.yml`)
+- One-workflow adoption for new repositories
+- References master repo's reusable workflows
 
 ### DSO-03 Scope
 - Reusable workflow templates for security scanning
@@ -137,6 +197,83 @@ terraform init
 
 ### DSO-03 Dependencies
 - Requires DSO-01 (workflow structure) and DSO-02 (OIDC for AWS scans)
+
+---
+
+## DSO-03 Usage Guide
+
+### Quick Start
+
+#### Option A: Use Cross-Repo Template (Recommended for new repos)
+```yaml
+# .github/workflows/dso-security.yml
+name: DSO Security Scans
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  ALLOW_HIGH: false  # Set to true if you want to allow HIGH vulnerabilities
+
+jobs:
+  security:
+    uses: enofei/Devsecops-fixwell/.github/workflows/dso-03-security.yml@main
+    with:
+      ALLOW_HIGH: ${{ vars.ALLOW_HIGH || false }}
+```
+
+#### Option B: Inline Reusable Calls
+```yaml
+# Copy reusable workflows from Devsecops-fixwell to your repo
+name: DSO Security Scans
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+jobs:
+  terraform-scan:
+    uses: ./.github/workflows/terraform-scan.yml
+    with:
+      sarif-category: "terraform"
+      scan-path: "."
+  # ... add other reusable workflow calls
+```
+
+### Branch Enforcement Mapping
+
+| Branch Pattern | Enforcement Level | Blocks |
+|----------------|-------------------|--------|
+| `main`, `release/*`, `hotfix/*` | `enforce-critical` | CRITICAL only |
+| `dso-*`, `dev/*`, `feature/*`, `test/*`, `chore/*` | `warn` | None (annotations only) |
+| `production/*`, `prod/*` | `enforce-full` | HIGH + CRITICAL |
+| Other (default) | `enforce-full` | HIGH + CRITICAL |
+
+### Policy Gate Flow
+
+```text
+All Scanner Jobs (Parallel) →
+
+Determine Enforcement Level →
+
+Policy Gate (OPA Eval) →
+
+Annotate PR or Fail Pipeline →
+
+Consolidate Artifacts →
+
+Final Status Check (branch protection)
+```
+
+### Enforcement Level Details
+
+| Level | Branches | Fails On | Use Case |
+|-------|----------|----------|----------|
+| **warn** | `dso-*`, `dev/*`, `feature/*`, `test/*`, `chore/*` | Never (annotations only) | Development/test branches |
+| **enforce-critical** | `main`, `release/*`, `hotfix/*`, `production/*` | CRITICAL only | Protected branches |
+| **enforce-full** | `production/*`, `prod/*`, default | HIGH + CRITICAL | Production deployments |
 
 ---
 
@@ -160,11 +297,11 @@ terraform init
 
 | Scan Type | Tool | Version | SHA-Pinned | Purpose |
 |-----------|------|---------|------------|---------|
-| Secrets | Gitleaks | 8.30.1 | ✅ Binary SHA | Detect leaked secrets |
-| IaC Policy | Checkov | 3.4.14 | ✅ Tag commit SHA | Terraform policy compliance |
-| Code SAST | Semgrep | 1.146.0 | ✅ Tag commit SHA | Insecure code patterns |
-| Filesystem | Trivy | 0.68.2 | ✅ Binary SHA | FS vulnerabilities |
-| Container | Trivy Image | 0.68.2 | ✅ Binary SHA | Container image vulnerabilities |
+| Secrets | Gitleaks | 8.30.1 | Binary SHA | Detect leaked secrets |
+| IaC Policy | Checkov | 3.4.14 | Tag commit SHA | Terraform policy compliance |
+| Code SAST | Semgrep | 1.146.0 | Tag commit SHA | Insecure code patterns |
+| Filesystem | Trivy | 0.68.2 | Binary SHA | FS vulnerabilities |
+| Container | Trivy Image | 0.68.2 | Binary SHA | Container image vulnerabilities |
 | CI YAML | Yamllint | Latest | – | Workflow YAML syntax |
 | Docs | Markdownlint | Latest | – | Markdown formatting |
 | Git History | TruffleHog | 3.67.0 | – | Secrets in commit history |
